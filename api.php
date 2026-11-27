@@ -349,8 +349,8 @@ function deal_round($numPlayers, $prevDealer = null, $prevCycleIndex = null) {
 // ---------- Build the state view sent to a specific player ----------
 function build_state($g, $me) {
     $grid = json_decode($g['grid'], true);
-    $crib = json_decode($g['crib'], true);
-    $myHand = json_decode($g['hand' . $me], true);
+    $crib = json_decode($g['crib'] ?? '[]', true) ?: [];
+    $myHand = json_decode($g['hand' . $me] ?? '[]', true) ?: [];
     $myPos = $g['hand' . $me . '_pos'];
     $myPending = $g['pending' . $me];
     $myDiscards = (int)$g['discards' . $me];
@@ -367,7 +367,7 @@ function build_state($g, $me) {
     $others = [];
     for ($p = 1; $p <= $numPlayers; $p++) {
         if ($p === $me) continue;
-        $pHand = json_decode($g['hand' . $p], true);
+        $pHand = json_decode($g['hand' . $p] ?? '[]', true) ?: [];
         $others[] = [
             'id' => $p,
             'name' => $g['player' . $p . '_name'] ?: ('Player ' . $p),
