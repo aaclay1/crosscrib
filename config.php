@@ -1,13 +1,14 @@
 <?php
-// Fill these in with your Hostinger MySQL database credentials.
-// hPanel -> Databases -> MySQL Databases will show you the database name,
-// username, and host (usually 'localhost'). You set the password when
-// you created the database user.
-
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'u288510777_crosscrib');
-define('DB_USER', 'u288510777_crosscrib');
-define('DB_PASS', 'dewer2Q1');
+// Database settings live in config.local.php (NOT in git).
+// Create config.local.php next to this file on the server with:
+//   <?php
+//   define('DB_HOST', 'localhost');
+//   define('DB_NAME', 'your_db_name');
+//   define('DB_USER', 'your_db_user');
+//   define('DB_PASS', 'your_db_password');
+if (file_exists(__DIR__ . '/config.local.php')) {
+    require __DIR__ . '/config.local.php';
+}
 
 function get_db() {
     static $pdo = null;

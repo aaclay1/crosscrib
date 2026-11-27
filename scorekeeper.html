@@ -167,28 +167,6 @@
     padding:3px 0;
   }
   .manual-input:focus{outline:2px solid var(--gold-bright);}
-  .manual-input[readonly]{cursor:pointer; caret-color:transparent;}
-  .nobs-check{
-    width:22px; height:22px; margin:0 15px 0 0; cursor:pointer;
-    accent-color: var(--gold-bright);
-  }
-
-  /* Number pad sheet */
-  .pad-display{
-    text-align:center; font-family:'Fraunces',serif; font-weight:700; font-size:2.2rem;
-    background:#fff; border:1px solid rgba(0,0,0,0.15); border-radius:10px;
-    padding:8px 0; margin-bottom:12px; min-height:58px;
-  }
-  .pad-display.fresh{color:#999;}
-  .pad-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px;}
-  .pad-btn{
-    padding:14px 0; border-radius:8px; border:1px solid rgba(0,0,0,0.15);
-    background:#fff; font-family:'Fraunces',serif; font-weight:700; font-size:1.3rem;
-    cursor:pointer; user-select:none; -webkit-user-select:none;
-  }
-  .pad-btn:active{background:var(--gold-bright);}
-  .pad-btn.util{background:#e5ddc4; font-family:'Inter',sans-serif; font-size:1rem;}
-  .sheet-ok{background:var(--gold-bright); color:var(--felt-dark);}
 
   .actions{
     display:flex; gap:10px; margin-top:16px;
@@ -304,8 +282,8 @@
       <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="dHand2">–</span></div>
       <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="dHand3">–</span></div>
       <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="dHand4">–</span></div>
-      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="text" inputmode="none" readonly id="dCrib" value="0"></div>
-      <div class="row-line"><span class="lbl">Nobs (+2)</span><input class="nobs-check" type="checkbox" id="dNobs"></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="dCrib" value="0"></div>
+      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="dNobs" value="0"></div>
       <div class="row-line total"><span class="lbl">Total</span><span class="val" id="dTotal">0</span></div>
       <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="dMargin">0</span></div>
     </div>
@@ -316,8 +294,8 @@
       <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="cHand2">–</span></div>
       <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="cHand3">–</span></div>
       <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="cHand4">–</span></div>
-      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="text" inputmode="none" readonly id="cCrib" value="0"></div>
-      <div class="row-line"><span class="lbl">Nobs (+2)</span><input class="nobs-check" type="checkbox" id="cNobs"></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="cCrib" value="0"></div>
+      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="cNobs" value="0"></div>
       <div class="row-line total"><span class="lbl">Total</span><span class="val" id="cTotal">0</span></div>
       <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="cMargin">0</span></div>
     </div>
@@ -343,23 +321,6 @@
   </div>
 </div>
 
-<div class="overlay" id="padOverlay">
-  <div class="sheet">
-    <h3 id="padTitle">Crib score</h3>
-    <div class="pad-display" id="padDisplay">0</div>
-    <div class="pad-grid" id="padGrid">
-      <button class="pad-btn" data-k="1">1</button><button class="pad-btn" data-k="2">2</button><button class="pad-btn" data-k="3">3</button>
-      <button class="pad-btn" data-k="4">4</button><button class="pad-btn" data-k="5">5</button><button class="pad-btn" data-k="6">6</button>
-      <button class="pad-btn" data-k="7">7</button><button class="pad-btn" data-k="8">8</button><button class="pad-btn" data-k="9">9</button>
-      <button class="pad-btn util" data-k="C">Clear</button><button class="pad-btn" data-k="0">0</button><button class="pad-btn util" data-k="B">⌫</button>
-    </div>
-    <div class="sheet-actions">
-      <button class="sheet-cancel" id="padCancel">Cancel</button>
-      <button class="sheet-ok" id="padOk">OK</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script>
@@ -375,7 +336,7 @@ const STORAGE_KEY = 'crossCribState';
 // grid[row][col] = {rank,suit} or null.  row/col 0-4.  crib = grid[2][2]
 let state = {
   grid: Array.from({length:5}, () => Array(5).fill(null)),
-  dCrib:0, dNobs:false, cCrib:0, cNobs:false,
+  dCrib:0, dNobs:0, cCrib:0, cNobs:0,
   dTotalScore:0, cTotalScore:0
 };
 
@@ -568,10 +529,10 @@ function recalc(){
   rowScores.forEach((v,i)=>{ document.getElementById('cHand'+i).textContent = v===null?'–':v; });
 
   const dCrib = Number(document.getElementById('dCrib').value)||0;
-  const dNobs = document.getElementById('dNobs').checked ? 2 : 0;
+  const dNobs = Number(document.getElementById('dNobs').value)||0;
   const cCrib = Number(document.getElementById('cCrib').value)||0;
-  const cNobs = document.getElementById('cNobs').checked ? 2 : 0;
-  state.dCrib=dCrib; state.dNobs=dNobs>0; state.cCrib=cCrib; state.cNobs=cNobs>0;
+  const cNobs = Number(document.getElementById('cNobs').value)||0;
+  state.dCrib=dCrib; state.dNobs=dNobs; state.cCrib=cCrib; state.cNobs=cNobs;
 
   const dTotal = colScores.reduce((a,b)=>a+(b||0),0) + dCrib + dNobs;
   const cTotal = rowScores.reduce((a,b)=>a+(b||0),0) + cCrib + cNobs;
@@ -599,59 +560,8 @@ function recalcAndSave(){
   save();
 }
 
-['dNobs','cNobs'].forEach(id=>{
-  document.getElementById(id).addEventListener('change', recalcAndSave);
-});
-
-// ---------- Number pad for Crib inputs ----------
-const padOverlay = document.getElementById('padOverlay');
-const padDisplay = document.getElementById('padDisplay');
-let padTarget = null, padValue = '0', padFresh = true;
-
-function renderPad(){
-  padDisplay.textContent = padValue;
-  padDisplay.classList.toggle('fresh', padFresh);
-}
-function openPad(input){
-  padTarget = input;
-  padValue = String(Number(input.value)||0);
-  padFresh = true; // first digit typed replaces the current value
-  document.getElementById('padTitle').textContent =
-    (input.id[0]==='d' ? '♦ Diamond' : '● Circle') + ' — Crib score';
-  renderPad();
-  padOverlay.classList.add('open');
-}
-function closePad(){ padOverlay.classList.remove('open'); padTarget = null; }
-
-document.getElementById('padGrid').addEventListener('click', (e)=>{
-  const k = e.target.closest('.pad-btn')?.dataset.k;
-  if(k===undefined) return;
-  if(k==='C'){ padValue='0'; }
-  else if(k==='B'){ padValue = padFresh ? '0' : (padValue.slice(0,-1) || '0'); }
-  else {
-    if(padFresh || padValue==='0') padValue = k;
-    else if(padValue.length < 2) padValue += k;
-  }
-  padFresh = false;
-  renderPad();
-});
-document.getElementById('padOk').addEventListener('click', ()=>{
-  if(padTarget){ padTarget.value = Number(padValue)||0; recalcAndSave(); }
-  closePad();
-});
-document.getElementById('padCancel').addEventListener('click', closePad);
-padOverlay.addEventListener('click', (e)=>{ if(e.target===padOverlay) closePad(); });
-document.addEventListener('keydown', (e)=>{
-  if(!padOverlay.classList.contains('open')) return;
-  if(/^[0-9]$/.test(e.key)) document.querySelector(`.pad-btn[data-k="${e.key}"]`).click();
-  else if(e.key==='Backspace') document.querySelector('.pad-btn[data-k="B"]').click();
-  else if(e.key==='Enter') document.getElementById('padOk').click();
-  else if(e.key==='Escape') closePad();
-  else return;
-  e.preventDefault();
-});
-['dCrib','cCrib'].forEach(id=>{
-  document.getElementById(id).addEventListener('click', (e)=>{ e.target.blur(); openPad(e.target); });
+['dCrib','dNobs','cCrib','cNobs'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', recalcAndSave);
 });
 
 function flashToast(msg){
@@ -671,9 +581,9 @@ document.getElementById('btnLock').addEventListener('click', ()=>{
   // clear the board & manual entries for next round
   state.grid = Array.from({length:5}, () => Array(5).fill(null));
   document.getElementById('dCrib').value=0;
-  document.getElementById('dNobs').checked=false;
+  document.getElementById('dNobs').value=0;
   document.getElementById('cCrib').value=0;
-  document.getElementById('cNobs').checked=false;
+  document.getElementById('cNobs').value=0;
   renderAllCells();
   recalc();
   renderPegs();
@@ -692,13 +602,13 @@ document.getElementById('btnReset').addEventListener('click', ()=>{
   if(!confirm('Reset the entire game? This clears the board and both Total Scores.')) return;
   state = {
     grid: Array.from({length:5}, () => Array(5).fill(null)),
-    dCrib:0, dNobs:false, cCrib:0, cNobs:false,
+    dCrib:0, dNobs:0, cCrib:0, cNobs:0,
     dTotalScore:0, cTotalScore:0
   };
   document.getElementById('dCrib').value=0;
-  document.getElementById('dNobs').checked=false;
+  document.getElementById('dNobs').value=0;
   document.getElementById('cCrib').value=0;
-  document.getElementById('cNobs').checked=false;
+  document.getElementById('cNobs').value=0;
   renderAllCells();
   recalc();
   renderPegs();
@@ -726,9 +636,9 @@ requestWakeLock();
 load();
 renderAllCells();
 document.getElementById('dCrib').value = state.dCrib;
-document.getElementById('dNobs').checked = !!state.dNobs;
+document.getElementById('dNobs').value = state.dNobs;
 document.getElementById('cCrib').value = state.cCrib;
-document.getElementById('cNobs').checked = !!state.cNobs;
+document.getElementById('cNobs').value = state.cNobs;
 recalc();
 renderPegs();
 </script>
