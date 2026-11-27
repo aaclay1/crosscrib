@@ -377,10 +377,9 @@ $('numPlayersSelect').addEventListener('change', ()=>{
 
 function getName(){
   const n = $('playerName').value.trim();
-  try{ localStorage.setItem('ccName', n); }catch(e){}
   return n;
 }
-try{ $('playerName').value = localStorage.getItem('ccName') || ''; }catch(e){}
+try{ localStorage.removeItem('ccName'); }catch(e){}
 unlockVoice();
 $('btnCreate').addEventListener('click', async ()=>{
   unlockVoice();
