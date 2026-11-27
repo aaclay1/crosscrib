@@ -135,6 +135,9 @@
   .card-chip.cut{border-color:var(--gold); background:linear-gradient(160deg,#fff8e6,#f0dfa8);}
   .crib-row{display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin:10px 0;}
   .crib-row .plus{color:var(--cream-dim); font-weight:700; margin:0 2px;}
+.next-face{font-weight:700;font-size:1.25em;padding:0 6px;background:#fff;border-radius:6px;}
+.next-face.red{color:#c62828;}
+.next-face.black{color:#111;}
 </style>
 </head>
 <body>
@@ -145,6 +148,8 @@
 <div class="screen" id="lobbyScreen">
   <h1 class="title">Cross Crib <span style="color:var(--gold-bright)">Online</span></h1>
   <div class="card-panel">
+    <label for="playerName">Your Name</label>
+    <input type="text" id="playerName" maxlength="20" placeholder="e.g. Tony" autocomplete="given-name">
     <label for="numPlayersSelect">Number of Players</label>
     <select id="numPlayersSelect" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:rgba(244,239,223,0.08); color:var(--cream); font-size:1rem; font-family:'Inter',sans-serif; margin-bottom:6px;">
       <option value="2">2 Players (1 vs 1)</option>
@@ -195,7 +200,10 @@
 
   <div class="turn-banner" id="turnBanner">—</div>
 
-  <button class="btn-secondary" id="btnFlipOrientation" style="width:100%; margin-bottom:10px;">Switch to Row View</button>
+  <div style="display:flex; gap:8px; margin-bottom:10px;">
+    <button class="btn-secondary" id="btnFlipOrientation" style="flex:1;">Switch to Row View</button>
+    <button class="btn-secondary" id="btnVoice" style="flex:0 0 auto;">🔊 Voice On</button>
+  </div>
 
   <div class="status-bar">
     <span class="pill">Your cards: <span id="myCardsLeft">-</span></span>
@@ -204,6 +212,10 @@
   <div class="status-bar" id="cribStatusBar">
     <span class="pill">Your discards: <span id="myDiscards">0</span>/<span id="myDiscardTarget">2</span></span>
     <span class="pill">Crib: <span id="cribCount">0</span>/4</span>
+  </div>
+
+  <div class="status-bar" id="nextCardBar" style="align-items:center;">
+    <span class="pill">Your next card: <span id="nextCardFace" class="next-face">—</span></span>
   </div>
 
   <div id="flipArea">
@@ -259,6 +271,36 @@ function $(id){ return document.getElementById(id); }
 function showScreen(id){
   ['lobbyScreen','waitScreen','gameScreen','roundScreen','finishScreen'].forEach(s=>$(s).classList.toggle('hidden', s!==id));
 }
+function esc(t){ return String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- Voice announcement ("Name, it's your turn!") ----------
+let voiceOn = true;
+try{ voiceOn = localStorage.getItem('ccVoice') !== 'off'; }catch(e){}
+let wasMyTurn = false;
+function unlockVoice(){
+  // Mobile browsers only allow speech after a tap; prime it silently on first interaction.
+  const prime = ()=>{
+    if(!('speechSynthesis' in window)) return;
+    try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){}
+    document.removeEventListener('pointerdown', prime);
+  };
+  document.addEventListener('pointerdown', prime);
+}
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+  return vs.find(v=>/natural|neural|google us english|samantha|aria|jenny/i.test(v.name)) || vs.find(v=>/^en-US/i.test(v.lang)) || vs[0] || null;
+}
+function speak(text){
+  if(!voiceOn || !('speechSynthesis' in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = pickVoice(); if(v) u.voice = v;
+    u.rate = 1; u.pitch = 1; u.volume = 1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.style.display='block';
   clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display='none', 2400);
@@ -294,7 +336,7 @@ async function api(action, body={}){
 function leaveGame(){
   localStorage.removeItem('ccRoom');
   localStorage.removeItem('ccToken');
-  room = null; token = null;
+  room = null; token = null; wasMyTurn = false;
   boardBuilt = false;
   previousGrid = null;
   if(pollTimer) clearInterval(pollTimer);
@@ -309,6 +351,15 @@ $('btnFlipOrientation').addEventListener('click', ()=>{
   if(lastGrid) renderBoard(lastGrid, lastCanPlace);
   updateOrientationButtonLabel();
 });
+function updateVoiceLabel(){ $('btnVoice').textContent = voiceOn ? '🔊 Voice On' : '🔇 Voice Off'; }
+$('btnVoice').addEventListener('click', ()=>{
+  voiceOn = !voiceOn;
+  try{ localStorage.setItem('ccVoice', voiceOn ? 'on' : 'off'); }catch(e){}
+  updateVoiceLabel();
+  if(voiceOn) speak(((lastName||'') + ", it's your turn!").replace(/^, /,''));
+});
+updateVoiceLabel();
+let lastName = '';
 function updateOrientationButtonLabel(){
   $('btnFlipOrientation').textContent = transposed ? 'Switch to Column View' : 'Switch to Row View';
 }
@@ -324,9 +375,17 @@ $('numPlayersSelect').addEventListener('change', ()=>{
   $('createHint').textContent = CREATE_HINTS[$('numPlayersSelect').value] || '';
 });
 
+function getName(){
+  const n = $('playerName').value.trim();
+  try{ localStorage.setItem('ccName', n); }catch(e){}
+  return n;
+}
+try{ $('playerName').value = localStorage.getItem('ccName') || ''; }catch(e){}
+unlockVoice();
 $('btnCreate').addEventListener('click', async ()=>{
+  unlockVoice();
   const numPlayers = Number($('numPlayersSelect').value);
-  const data = await fetch(API+'?action=create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numPlayers})}).then(r=>r.json());
+  const data = await fetch(API+'?action=create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numPlayers, name: getName()})}).then(r=>r.json());
   room = data.room; token = data.token;
   localStorage.setItem('ccRoom', room); localStorage.setItem('ccToken', token);
   $('waitRoomCode').textContent = room;
@@ -334,10 +393,11 @@ $('btnCreate').addEventListener('click', async ()=>{
   startPolling();
 });
 $('btnJoin').addEventListener('click', async ()=>{
+  unlockVoice();
   const code = $('joinCode').value.trim().toUpperCase();
   if(!code) return toast('Enter a room code');
   try{
-    const res = await fetch(API+'?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:code})});
+    const res = await fetch(API+'?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:code, name: getName()})});
     const data = await res.json();
     if(!res.ok) throw new Error(data.error);
     room = data.room; token = data.token;
@@ -550,12 +610,12 @@ async function refresh(){
   bar.innerHTML = (s.otherPlayers || []).map(p => {
     let label;
     if(s.numPlayers === 2){
-      label = 'Their cards';
+      label = esc(p.name);
     } else if(s.numPlayers === 3){
-      label = p.role === 'individual' ? '♦ Diamond' : '● Teammate';
+      label = esc(p.name) + (p.role === 'individual' ? ' ♦' : ' ●');
     } else { // 4-player or 6-player — generic team labeling
       const suit = p.side === 'diamond' ? '♦' : '●';
-      label = (p.isTeammate ? 'Partner ' : 'Opp ') + suit;
+      label = esc(p.name) + ' ' + suit;
     }
     return `<span class="pill">${label}: ${p.cardsRemaining}</span>`;
   }).join('');
@@ -565,8 +625,17 @@ async function refresh(){
   $('cribStatusBar').classList.toggle('hidden', s.myDiscardTarget === 0);
 
   const banner = $('turnBanner');
-  if(s.isMyTurn){ banner.textContent = 'Your turn'; banner.className='turn-banner mine'; }
-  else { banner.textContent = "Waiting for other players…"; banner.className='turn-banner theirs'; }
+  lastName = s.myName;
+  if(s.isMyTurn){
+    banner.textContent = s.myName + ', your turn'; banner.className='turn-banner mine';
+    if(!wasMyTurn) speak(s.myName + ", it's your turn!");
+  } else { banner.textContent = 'Waiting for ' + s.turnName + '…'; banner.className='turn-banner theirs'; }
+  wasMyTurn = s.isMyTurn;
+  const nf = $('nextCardFace');
+  if(s.myNextCard){
+    const c = cardLabel(s.myNextCard);
+    nf.textContent = c.rank + c.symbol; nf.className = 'next-face ' + c.color;
+  } else { nf.textContent = '—'; nf.className = 'next-face'; }
 
   const canPlace = s.isMyTurn && s.myPending && !s.forcedCrib;
   lastGrid = s.grid;

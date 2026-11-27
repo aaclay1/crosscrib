@@ -33,6 +33,11 @@ function room_code() {
     for ($i = 0; $i < 5; $i++) $code .= $chars[random_int(0, strlen($chars) - 1)];
     return $code;
 }
+function clean_name($n, $slot) {
+    $n = trim(preg_replace('/[^\p{L}\p{N} .\'-]/u', '', (string)$n));
+    $n = mb_substr($n, 0, 20);
+    return $n !== '' ? $n : 'Player ' . $slot;
+}
 function token() { return bin2hex(random_bytes(12)); }
 
 function parse_card($str) {
@@ -353,6 +358,7 @@ function build_state($g, $me) {
         $pHand = json_decode($g['hand' . $p], true);
         $others[] = [
             'id' => $p,
+            'name' => $g['player' . $p . '_name'] ?: ('Player ' . $p),
             'side' => player_side($numPlayers, $p),
             'isTeammate' => player_side($numPlayers, $p) === player_side($numPlayers, $me),
             'role' => ($numPlayers === 3) ? ($p === 1 ? 'individual' : 'team') : player_side($numPlayers, $p),
@@ -377,6 +383,10 @@ function build_state($g, $me) {
         'cutCard' => $g['cut_card'],
         'heelsAwarded' => (bool)$g['heels_awarded'],
         'myCardsRemaining' => max(0, $cardsLeftInHand),
+        'myName' => $g['player' . $me . '_name'] ?: ('Player ' . $me),
+        'turnName' => $g['player' . (int)$g['turn'] . '_name'] ?: ('Player ' . (int)$g['turn']),
+        // Peek at the next face-down card in your own hand (never anyone else's)
+        'myNextCard' => ($cardsLeftInHand > 0 && isset($myHand[$myPos])) ? $myHand[$myPos] : null,
         'myDiscardTarget' => $myTarget,
         'otherPlayers' => $others,
         'myPending' => $myPending,
@@ -519,8 +529,8 @@ if ($action === 'create') {
 
     $tok = token();
     $emptyGrid = array_fill(0, 5, array_fill(0, 5, null));
-    $stmt = $db->prepare('INSERT INTO games (room_code, num_players, player1_token, grid, crib) VALUES (?, ?, ?, ?, ?)');
-    $stmt->execute([$room, $numPlayers, $tok, json_encode($emptyGrid), json_encode([])]);
+    $stmt = $db->prepare('INSERT INTO games (room_code, num_players, player1_token, player1_name, grid, crib) VALUES (?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$room, $numPlayers, $tok, clean_name($in['name'] ?? '', 1), json_encode($emptyGrid), json_encode([])]);
     respond(['room' => $room, 'token' => $tok, 'role' => 'diamond', 'numPlayers' => $numPlayers]);
 }
 
@@ -548,10 +558,10 @@ if ($action === 'join') {
 
     if ($isLastSeat) {
         // Everyone's in — deal the first round now
-        save_game($room, array_merge(['player' . $slot . '_token' => $tok], deal_round($numPlayers)));
+        save_game($room, array_merge(['player' . $slot . '_token' => $tok, 'player' . $slot . '_name' => clean_name($in['name'] ?? '', $slot)], deal_round($numPlayers)));
     } else {
         // 3p/4p: still waiting on more seats before dealing
-        save_game($room, ['player' . $slot . '_token' => $tok]);
+        save_game($room, ['player' . $slot . '_token' => $tok, 'player' . $slot . '_name' => clean_name($in['name'] ?? '', $slot)]);
     }
     $db->commit();
     respond(['room' => $room, 'token' => $tok, 'role' => player_side($numPlayers, $slot), 'slot' => $slot]);
