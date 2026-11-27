@@ -202,7 +202,7 @@
 
   <div style="display:flex; gap:8px; margin-bottom:10px;">
     <button class="btn-secondary" id="btnFlipOrientation" style="flex:1;">Switch to Row View</button>
-    <button class="btn-secondary" id="btnVoice" style="flex:0 0 auto;">🔊 Voice On</button>
+    <button class="btn-secondary" id="btnVoice" style="flex:0 0 auto;">🔊 Sound On</button>
   </div>
 
   <div class="status-bar">
@@ -280,8 +280,8 @@ let wasMyTurn = false;
 function unlockVoice(){
   // Mobile browsers only allow speech after a tap; prime it silently on first interaction.
   const prime = ()=>{
-    if(!('speechSynthesis' in window)) return;
-    try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){}
+    getAudio();
+    try{ if('speechSynthesis' in window){ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } }catch(e){}
     document.removeEventListener('pointerdown', prime);
   };
   document.addEventListener('pointerdown', prime);
@@ -301,6 +301,93 @@ function speak(text){
   }catch(e){}
 }
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
+
+// ---------- Sound effects (synthesized, no audio files) ----------
+let audioCtx = null;
+function getAudio(){
+  if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playFlush(startAt){
+  const ctx = getAudio(); if(!ctx) return 0;
+  const t = ctx.currentTime + (startAt||0);
+  // whoosh: filtered noise sweeping downward
+  const len = Math.floor(ctx.sampleRate*2.2), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const bp = ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.2;
+  bp.frequency.setValueAtTime(2200, t); bp.frequency.exponentialRampToValueAtTime(220, t+1.8);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t+0.15);
+  g.gain.setValueAtTime(0.9, t+0.9); g.gain.exponentialRampToValueAtTime(0.0001, t+2.1);
+  src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t+2.2);
+  // gurgle at the tail
+  const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), og = ctx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(140, t+1.3); o.frequency.exponentialRampToValueAtTime(70, t+2.2);
+  lfo.frequency.value = 14; lg.gain.value = 0.25; lfo.connect(lg); lg.connect(og.gain);
+  og.gain.setValueAtTime(0.0001, t+1.3); og.gain.linearRampToValueAtTime(0.3, t+1.5); og.gain.exponentialRampToValueAtTime(0.0001, t+2.3);
+  o.connect(og); og.connect(ctx.destination); o.start(t+1.3); o.stop(t+2.4); lfo.start(t+1.3); lfo.stop(t+2.4);
+  return 2.4;
+}
+function playTrumpet(startAt){
+  const ctx = getAudio(); if(!ctx) return 0;
+  const t0 = ctx.currentTime + (startAt||0);
+  // fanfare: G4 G4 G4 C5 ... E5 G5 (long)
+  const notes = [[392,0,0.18],[392,0.22,0.18],[392,0.44,0.18],[523.25,0.66,0.5],[659.25,1.22,0.25],[783.99,1.5,1.1]];
+  notes.forEach(([f,off,dur])=>{
+    const t = t0+off;
+    [1,2].forEach((mult,i)=>{
+      const o = ctx.createOscillator(); o.type='sawtooth'; o.frequency.value = f*mult*(i?1.003:1);
+      const lp = ctx.createBiquadFilter(); lp.type='lowpass';
+      lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(3200, t+0.06); lp.frequency.linearRampToValueAtTime(1800, t+dur);
+      const g = ctx.createGain(); const vol = i?0.06:0.16;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t+0.04);
+      g.gain.setValueAtTime(vol, t+dur-0.06); g.gain.linearRampToValueAtTime(0.0001, t+dur);
+      o.connect(lp); lp.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+dur+0.02);
+    });
+  });
+  return 2.7;
+}
+function teamNames(s, side){
+  const names = [];
+  if(s.myRole === side) names.push(s.myName);
+  (s.otherPlayers||[]).forEach(p=>{ if(p.side === side) names.push(p.name); });
+  return names.length ? names.join(' and ') : '';
+}
+function announceResult(s){
+  const rs = s.lastRoundSummary; if(!rs) return;
+  let key;
+  try{ key = room + '|' + s.status + '|' + s.score1Total + '|' + s.score2Total + '|' + JSON.stringify(rs.grid).length + '|' + rs.diamondTotal + '|' + rs.circleTotal; }catch(e){ return; }
+  if(announcedKey === key) return;
+  const stored = (()=>{ try{ return sessionStorage.getItem('ccAnnounced'); }catch(e){ return null; } })();
+  announcedKey = key;
+  if(stored === key) return; // already announced before a page reload
+  try{ sessionStorage.setItem('ccAnnounced', key); }catch(e){}
+  if(!voiceOn) return;
+  let delay = 0.2;
+  const fl = rs.flushes || [];
+  if(fl.some(f=>f.royal)){ delay += playTrumpet(delay) ; delay += playFlush(delay-0.4) - 0.4; }
+  else if(fl.length){ delay += playFlush(delay); }
+  const sideName = side => side === 'diamond' ? 'Diamond' : 'Circle';
+  let text;
+  if(s.status === 'finished'){
+    if(s.winner === 0) text = "Game over. It's a tie!";
+    else {
+      const side = s.winner === 1 ? 'diamond' : 'circle';
+      const who = teamNames(s, side);
+      text = 'Game over! The ' + sideName(side) + ' team wins the game' + (who ? ': ' + who : '') + '!';
+    }
+  } else if(rs.margin1 > rs.margin2){
+    const who = teamNames(s,'diamond');
+    text = 'The Diamond team' + (who ? ', ' + who + ',' : '') + ' wins the round by ' + rs.margin1 + '.';
+  } else if(rs.margin2 > rs.margin1){
+    const who = teamNames(s,'circle');
+    text = 'The Circle team' + (who ? ', ' + who + ',' : '') + ' wins the round by ' + rs.margin2 + '.';
+  } else text = 'The round is a tie.';
+  setTimeout(()=>speak(text), Math.round(delay*1000)+200);
+}
+let announcedKey = null;
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.style.display='block';
   clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display='none', 2400);
@@ -351,7 +438,7 @@ $('btnFlipOrientation').addEventListener('click', ()=>{
   if(lastGrid) renderBoard(lastGrid, lastCanPlace);
   updateOrientationButtonLabel();
 });
-function updateVoiceLabel(){ $('btnVoice').textContent = voiceOn ? '🔊 Voice On' : '🔇 Voice Off'; }
+function updateVoiceLabel(){ $('btnVoice').textContent = voiceOn ? '🔊 Sound On' : '🔇 Sound Off'; }
 $('btnVoice').addEventListener('click', ()=>{
   voiceOn = !voiceOn;
   try{ localStorage.setItem('ccVoice', voiceOn ? 'on' : 'off'); }catch(e){}
@@ -549,6 +636,7 @@ async function refresh(){
 
   if(s.status === 'finished'){
     showScreen('finishScreen');
+    announceResult(s);
     const iWon = s.winner === s.me;
     $('finishTitle').textContent = s.winner===0 ? "It's a Tie!" : (iWon ? 'You Won! 🎉' : 'Opponent Won');
     $('finishSummary').innerHTML =
@@ -560,6 +648,7 @@ async function refresh(){
 
   if(s.status === 'round_complete'){
     showScreen('roundScreen');
+    announceResult(s);
     const rs = s.lastRoundSummary;
     if(rs){
       let html = '';

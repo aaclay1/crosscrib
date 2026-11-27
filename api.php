@@ -107,6 +107,23 @@ function score_flush($cards, $isCrib) {
     if ($max === 4 && !$isCrib) return 4; // 4-card flush does not count in the crib
     return 0;
 }
+// Describes a 4/5-card flush in a hand for sound effects only (no scoring effect).
+// "Royal" = five cards of one suit that are exactly 10, J, Q, K, A.
+function flush_info($cardStrs, $isCrib) {
+    if (count($cardStrs) !== 5) return null;
+    $cards = array_map('parse_card', $cardStrs);
+    $counts = [];
+    foreach ($cards as $c) $counts[$c['suit']] = ($counts[$c['suit']] ?? 0) + 1;
+    $max = max($counts);
+    if ($max === 5) {
+        $ranks = array_map(function ($c) { return $c['rank']; }, $cards);
+        sort($ranks);
+        $royal = ($ranks === ['10', 'A', 'J', 'K', 'Q']);
+        return ['count' => 5, 'royal' => $royal];
+    }
+    if ($max === 4 && !$isCrib) return ['count' => 4, 'royal' => false];
+    return null;
+}
 // $skipIndex: index of the cut/starter card within $cards, excluded from being the nobs jack itself
 function score_nobs($cards, $cribCard, $skipIndex = -1) {
     if (!$cribCard) return 0;
@@ -463,15 +480,17 @@ function score_round_and_advance($g) {
     $crib = json_decode($g['crib'], true);
     $cut = $g['cut_card'];
 
-    $colScores = []; $rowScores = [];
+    $colScores = []; $rowScores = []; $flushes = [];
     for ($c = 0; $c < 5; $c++) {
         $hand = [];
         for ($r = 0; $r < 5; $r++) $hand[] = $grid[$r][$c];
+        if ($fi = flush_info($hand, false)) $flushes[] = $fi + ['side' => 'diamond'];
         $cutIdx = ($c === 2) ? 2 : -1; // column 3 contains the cut card at row index 2
         $colScores[] = score_hand($hand, $cut, false, $cutIdx, $c === 2);
     }
     for ($r = 0; $r < 5; $r++) {
         $hand = $grid[$r];
+        if ($fi = flush_info($hand, false)) $flushes[] = $fi + ['side' => 'circle'];
         $cutIdx = ($r === 2) ? 2 : -1;
         $rowScores[] = score_hand($hand, $cut, false, $cutIdx, $r === 2);
     }
@@ -481,6 +500,7 @@ function score_round_and_advance($g) {
         $cribCards = array_merge($crib, [$cut]);
         $cribIncomplete = count($cribCards) !== 5;
         $cribScore = $cribIncomplete ? 0 : score_hand($cribCards, $cut, true, count($cribCards) - 1);
+        if (!$cribIncomplete && ($fi = flush_info($cribCards, true))) $flushes[] = $fi + ['side' => player_side($numPlayers, (int)$g['dealer'])];
     } else {
         $cribCards = [];
         $cribIncomplete = false;
@@ -512,6 +532,7 @@ function score_round_and_advance($g) {
         'diamondTotal' => $diamondTotal, 'circleTotal' => $circleTotal,
         'margin1' => $margin1, 'margin2' => $margin2,
         'cutCard' => $cut, 'crib' => $cribCards, 'grid' => $grid,
+        'flushes' => $flushes,
     ];
 
     $fields = [
