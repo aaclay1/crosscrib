@@ -262,14 +262,9 @@
 </header>
 
 <main>
+  <button class="action" id="btnRotate" style="width:100%; margin-bottom:10px;">⟳ Rotate Board</button>
   <div class="board-wrap">
     <div class="board" id="board">
-      <div class="corner"></div>
-      <div class="col-head">1♦</div>
-      <div class="col-head">2♦</div>
-      <div class="col-head">3♦</div>
-      <div class="col-head">4♦</div>
-      <div class="col-head">5♦</div>
       <!-- rows injected by JS -->
     </div>
   </div>
@@ -357,16 +352,22 @@ function save(){
 const boardEl = document.getElementById('board');
 
 function buildBoard(){
-  // remove any existing row cells (keep corner + col headers = first 6 children)
-  while(boardEl.children.length > 6) boardEl.removeChild(boardEl.lastChild);
-
-  for(let r=0;r<5;r++){
-    const rowHead = document.createElement('div');
-    rowHead.className='row-head';
-    rowHead.textContent = (r+1)+'●';
-    boardEl.appendChild(rowHead);
-
-    for(let c=0;c<5;c++){
+  const t = !!state.transposed;      // false: columns(♦) across the top, rows(●) down the side
+  boardEl.innerHTML = '';
+  const corner = document.createElement('div'); corner.className='corner'; boardEl.appendChild(corner);
+  for(let i=0;i<5;i++){
+    const head = document.createElement('div');
+    head.className = 'col-head';
+    head.textContent = (i+1) + (t ? '●' : '♦');
+    boardEl.appendChild(head);
+  }
+  for(let i=0;i<5;i++){
+    const side = document.createElement('div');
+    side.className='row-head';
+    side.textContent = (i+1) + (t ? '♦' : '●');
+    boardEl.appendChild(side);
+    for(let j=0;j<5;j++){
+      const r = t ? j : i, c = t ? i : j;   // map screen position -> data cell
       const cell = document.createElement('div');
       cell.className='cell empty';
       cell.dataset.r=r; cell.dataset.c=c;
@@ -394,6 +395,11 @@ function renderCell(r,c){
 function renderAllCells(){
   for(let r=0;r<5;r++) for(let c=0;c<5;c++) renderCell(r,c);
 }
+
+document.getElementById('btnRotate').addEventListener('click', ()=>{
+  state.transposed = !state.transposed;
+  buildBoard(); renderAllCells(); save();
+});
 
 // ---------- Card picker sheet ----------
 const overlay = document.getElementById('overlay');
@@ -603,7 +609,8 @@ document.getElementById('btnReset').addEventListener('click', ()=>{
   state = {
     grid: Array.from({length:5}, () => Array(5).fill(null)),
     dCrib:0, dNobs:0, cCrib:0, cNobs:0,
-    dTotalScore:0, cTotalScore:0
+    dTotalScore:0, cTotalScore:0,
+    transposed: state.transposed
   };
   document.getElementById('dCrib').value=0;
   document.getElementById('dNobs').value=0;
@@ -634,6 +641,7 @@ requestWakeLock();
 
 // ---------- Init ----------
 load();
+buildBoard();
 renderAllCells();
 document.getElementById('dCrib').value = state.dCrib;
 document.getElementById('dNobs').value = state.dNobs;
