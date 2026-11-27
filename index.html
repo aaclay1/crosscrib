@@ -385,7 +385,13 @@ unlockVoice();
 $('btnCreate').addEventListener('click', async ()=>{
   unlockVoice();
   const numPlayers = Number($('numPlayersSelect').value);
-  const data = await fetch(API+'?action=create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numPlayers, name: getName()})}).then(r=>r.json());
+  let data;
+  try{
+    const res = await fetch(API+'?action=create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numPlayers, name: getName()})});
+    const txt = await res.text();
+    try{ data = JSON.parse(txt); }catch(e){ throw new Error('Server error: ' + txt.slice(0,120)); }
+    if(!res.ok || !data.room) throw new Error(data.error || 'Could not create game');
+  }catch(e){ toast(e.message || 'Could not create game'); return; }
   room = data.room; token = data.token;
   localStorage.setItem('ccRoom', room); localStorage.setItem('ccToken', token);
   $('waitRoomCode').textContent = room;
