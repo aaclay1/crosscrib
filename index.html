@@ -650,6 +650,7 @@ async function refresh(){
   $('btnFlip').classList.toggle('hidden', !(s.isMyTurn && !s.myPending && s.myCardsRemaining>0));
   const showPending = s.isMyTurn && s.myPending;
   $('pendingArea').classList.toggle('hidden', !showPending);
+  $('nextCardBar').classList.toggle('hidden', !!s.myPending);
   $('btnDiscard').classList.toggle('hidden', s.myDiscardTarget === 0);
   if(showPending){
     const {rank,symbol,color} = cardLabel(s.myPending);
