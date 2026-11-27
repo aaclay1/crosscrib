@@ -533,6 +533,7 @@ function score_round_and_advance($g) {
         'margin1' => $margin1, 'margin2' => $margin2,
         'cutCard' => $cut, 'crib' => $cribCards, 'grid' => $grid,
         'flushes' => $flushes,
+        'roundId' => (string)microtime(true),
     ];
 
     $fields = [
