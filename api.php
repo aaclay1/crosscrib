@@ -5,6 +5,18 @@
 // receives their OWN hand contents; the opponent's cards never leave the DB.
 
 header('Content-Type: application/json');
+// Turn any crash into a readable JSON error instead of a blank 500 page.
+set_exception_handler(function ($e) {
+    http_response_code(500);
+    echo json_encode(['error' => 'Server error: ' . get_class($e) . ': ' . $e->getMessage()]);
+});
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR])) {
+        if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json'); }
+        echo json_encode(['error' => 'Server error: ' . $err['message']]);
+    }
+});
 require_once __DIR__ . '/config.php';
 
 $RANK_ORDER = ['A'=>1,'2'=>2,'3'=>3,'4'=>4,'5'=>5,'6'=>6,'7'=>7,'8'=>8,'9'=>9,'10'=>10,'J'=>11,'Q'=>12,'K'=>13];

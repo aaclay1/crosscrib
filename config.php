@@ -11,6 +11,9 @@ if (file_exists(__DIR__ . '/config.local.php')) {
 }
 
 function get_db() {
+    if (!defined('DB_HOST') || !defined('DB_NAME') || !defined('DB_USER') || !defined('DB_PASS')) {
+        throw new RuntimeException('config.local.php is missing or incomplete on the server - create it next to config.php with the database settings.');
+    }
     static $pdo = null;
     if ($pdo === null) {
         $pdo = new PDO(
