@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Cross Crib Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt-dark:#123524; --felt:#1c4d34; --felt-light:#26603f;
+    --cream:#f4efdf; --cream-dim:#d9d0b3; --ink:#1c1a14;
+    --red:#b3453f; --black-suit:#232323;
+    --gold:#c9a24b; --gold-bright:#e0bd6b;
+    --diamond-color:#4da6ff; --circle-color:#f5d033;
+    --line: rgba(244,239,223,0.14); --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(circle at 50% 0%, var(--felt-light), var(--felt) 55%, var(--felt-dark) 100%);
+    color: var(--cream); font-family:'Inter',sans-serif; min-height:100vh; padding-bottom:40px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,h2,.display{font-family:'Fraunces',serif;}
+  .screen{max-width:480px; margin:0 auto; padding:20px 16px;}
+  .hidden{display:none !important;}
+
+  h1.title{text-align:center; font-size:1.7rem; margin:10px 0 22px;}
+
+  .card-panel{
+    background: rgba(0,0,0,0.2); border:1px solid var(--line); border-radius: var(--radius);
+    padding:18px; margin-bottom:14px;
+  }
+  label{display:block; font-size:0.8rem; color:var(--cream-dim); margin-bottom:6px;}
+  input[type=text]{
+    width:100%; padding:12px; border-radius:10px; border:1px solid var(--line);
+    background: rgba(244,239,223,0.08); color:var(--cream); font-size:1.2rem;
+    text-align:center; letter-spacing:0.15em; text-transform:uppercase; font-family:'Fraunces',serif;
+  }
+  button{
+    font-family:'Inter',sans-serif; font-weight:700; border:none; border-radius:10px; cursor:pointer;
+  }
+  .btn-primary{ width:100%; padding:14px; background:var(--gold-bright); color:var(--felt-dark); font-size:0.95rem; margin-top:12px;}
+  .btn-secondary{ width:100%; padding:12px; background:transparent; color:var(--cream-dim); border:1px solid var(--line) !important; margin-top:8px;}
+  button:active{transform:scale(0.97);}
+  button:disabled{opacity:0.4; cursor:not-allowed;}
+
+  .room-code-display{
+    text-align:center; font-family:'Fraunces',serif; font-size:2.4rem; letter-spacing:0.2em;
+    color: var(--gold-bright); margin:14px 0; font-weight:700;
+  }
+  .hint{color:var(--cream-dim); font-size:0.8rem; text-align:center; line-height:1.5;}
+
+  /* --- game screen --- */
+  .status-bar{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;
+    font-size:0.85rem;
+  }
+  .status-bar .pill{
+    background: rgba(0,0,0,0.25); padding:5px 10px; border-radius:20px; border:1px solid var(--line);
+  }
+  .pill.mine{border-color:var(--gold);}
+
+  .pegrow{display:flex; align-items:center; gap:8px; font-size:0.8rem; margin-bottom:4px;}
+  .pegrow .lbl{width:56px; color:var(--cream-dim);}
+  .pegrow .track{flex:1; height:10px; background:rgba(0,0,0,0.35); border-radius:6px; overflow:hidden; border:1px solid var(--line);}
+  .pegrow .fill{height:100%; border-radius:6px;}
+  .pegrow .fill.d{background:linear-gradient(90deg,#7a9fae,#c7dbe3);}
+  .pegrow .fill.c{background:linear-gradient(90deg,#7ea86a,#c8e0b3);}
+  .pegrow .num{width:26px; text-align:right; font-weight:700; font-family:'Fraunces',serif;}
+
+  .board{
+    display:grid; grid-template-columns: 24px repeat(5,1fr); gap:4px; margin:14px 0;
+    background: rgba(0,0,0,0.18); border:1px solid var(--line); border-radius: var(--radius); padding:8px;
+  }
+  .board .corner{}
+  .board .colhead{font-size:0.95rem; text-align:center; font-weight:800;}
+  .board .rowhead{font-size:0.95rem; display:flex; align-items:center; justify-content:center; font-weight:800;}
+  .board .colhead .num, .board .rowhead .num{color:var(--cream-dim); font-weight:600;}
+  .sq{
+    aspect-ratio:3/4; background:var(--cream); border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif; font-weight:700; font-size:1.35rem; color:var(--ink); border:2px solid rgba(0,0,0,0.12);
+  }
+  .sq.empty{background:rgba(244,239,223,0.15); color:transparent;}
+  .sq.empty.tappable{background:rgba(224,189,106,0.28); border-color:var(--gold-bright); cursor:pointer;}
+  .sq.red{color:var(--red);} .sq.black{color:var(--black-suit);}
+  .sq.crib{background:linear-gradient(160deg,#fff8e6,#f0dfa8); border-color:var(--gold);}
+  .sq.flash{ animation: sqFlash 0.5s ease 3; }
+  @keyframes sqFlash {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(224,189,106,0); transform: scale(1); }
+    50% { box-shadow: 0 0 0 6px rgba(224,189,106,0.8); transform: scale(1.08); }
+  }
+
+  .turn-banner{
+    text-align:center; padding:10px; border-radius:10px; margin-bottom:12px; font-weight:700; font-size:0.9rem;
+  }
+  .turn-banner.mine{background:rgba(224,189,106,0.25); color:var(--gold-bright); border:1px solid var(--gold);}
+  .turn-banner.theirs{background:rgba(0,0,0,0.2); color:var(--cream-dim); border:1px solid var(--line);}
+
+  .pending-card{
+    text-align:center; margin:14px 0;
+  }
+  .pending-card .card-face{
+    display:inline-block; width:100px; height:136px; background:var(--cream); border-radius:12px;
+    font-family:'Fraunces',serif; font-weight:700; font-size:2.5rem; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 6px 16px rgba(0,0,0,0.4); border:2px solid var(--gold);
+  }
+  .pending-card .card-face.red{color:var(--red);} .pending-card .card-face.black{color:var(--black-suit);}
+  .pending-card p{color:var(--cream-dim); font-size:0.8rem; margin:8px 0 0;}
+
+  .action-row{display:flex; gap:10px; margin-top:10px;}
+  .action-row button{flex:1; padding:12px;}
+  .btn-crib{background:#e5ddc4; color:var(--ink);}
+
+  .summary-line{
+    display:flex; justify-content:space-between; padding:5px 0; font-size:0.85rem; border-bottom:1px dashed var(--line);
+  }
+  .toast{
+    position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--gold-bright); color:var(--felt-dark);
+    padding:9px 16px; border-radius:10px; font-weight:700; font-size:0.82rem; z-index:99; display:none;
+  }
+  .icon-diamond, .icon-circle{ font-weight:900; }
+  .icon-diamond{ color: var(--diamond-color); }
+  .icon-circle{ color: var(--circle-color); }
+  .icon-lg{ font-size:1.5rem; vertical-align:-2px; }
+  .icon-xl{ font-size:2.1rem; vertical-align:-4px; }
+  .card-chip{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:38px; height:52px; background:var(--cream); border-radius:6px;
+    font-family:'Fraunces',serif; font-weight:700; font-size:1rem; margin:3px;
+    border:2px solid rgba(0,0,0,0.15);
+  }
+  .card-chip.red{color:var(--red);} .card-chip.black{color:var(--black-suit);}
+  .card-chip.cut{border-color:var(--gold); background:linear-gradient(160deg,#fff8e6,#f0dfa8);}
+  .crib-row{display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin:10px 0;}
+  .crib-row .plus{color:var(--cream-dim); font-weight:700; margin:0 2px;}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- LOBBY -->
+<div class="screen" id="lobbyScreen">
+  <h1 class="title">Cross Crib <span style="color:var(--gold-bright)">Online</span></h1>
+  <div class="card-panel">
+    <label for="numPlayersSelect">Number of Players</label>
+    <select id="numPlayersSelect" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:rgba(244,239,223,0.08); color:var(--cream); font-size:1rem; font-family:'Inter',sans-serif; margin-bottom:6px;">
+      <option value="2">2 Players (1 vs 1)</option>
+      <option value="3">3 Players (2-person Team vs 1)</option>
+      <option value="4">4 Players (2 vs 2 Teams)</option>
+      <option value="6">6 Players (3 vs 3 Teams, No Crib)</option>
+    </select>
+    <p class="hint" id="createHint" style="margin:4px 0 0;">In 3-player mode, you'll be the lone player (Diamond) — the two people who join after you share the Circle team.</p>
+    <button class="btn-primary" id="btnCreate">Create New Game</button>
+    <p class="hint" style="margin-top:14px;">or join a game your partner started:</p>
+    <label for="joinCode">Room Code</label>
+    <input type="text" id="joinCode" maxlength="5" placeholder="ABCDE">
+    <button class="btn-primary" id="btnJoin">Join Game</button>
+  </div>
+  <a href="scorekeeper.html" style="text-decoration:none;">
+    <button class="btn-secondary" style="width:100%;">Score Keeper</button>
+  </a>
+</div>
+
+<!-- WAITING -->
+<div class="screen hidden" id="waitScreen">
+  <h1 class="title">Waiting for your partner…</h1>
+  <div class="card-panel">
+    <p class="hint">Send them this room code:</p>
+    <div class="room-code-display" id="waitRoomCode">-----</div>
+    <p class="hint" id="waitMessage">The game deals automatically the moment they join.</p>
+  </div>
+  <button class="btn-secondary" id="btnLeave1">Leave / Start a Different Game</button>
+</div>
+
+<!-- GAME -->
+<div class="screen hidden" id="gameScreen">
+  <div class="status-bar">
+    <span class="pill mine" id="myRolePill">You: <span class="icon-diamond icon-lg">♦</span></span>
+    <span class="pill" id="dealerPill">Dealer: —</span>
+  </div>
+
+  <div class="pegrow">
+    <span class="lbl"><span class="icon-diamond icon-lg">♦</span></span>
+    <div class="track"><div class="fill d" id="pegD" style="width:0%"></div></div>
+    <span class="num" id="scoreD">0</span>
+  </div>
+  <div class="pegrow">
+    <span class="lbl"><span class="icon-circle icon-lg">●</span></span>
+    <div class="track"><div class="fill c" id="pegC" style="width:0%"></div></div>
+    <span class="num" id="scoreC">0</span>
+  </div>
+
+  <div class="turn-banner" id="turnBanner">—</div>
+
+  <button class="btn-secondary" id="btnFlipOrientation" style="width:100%; margin-bottom:10px;">Switch to Row View</button>
+
+  <div class="status-bar">
+    <span class="pill">Your cards: <span id="myCardsLeft">-</span></span>
+  </div>
+  <div class="status-bar" id="otherPlayersBar"></div>
+  <div class="status-bar" id="cribStatusBar">
+    <span class="pill">Your discards: <span id="myDiscards">0</span>/<span id="myDiscardTarget">2</span></span>
+    <span class="pill">Crib: <span id="cribCount">0</span>/4</span>
+  </div>
+
+  <div id="flipArea">
+    <button class="btn-primary hidden" id="btnFlip">Flip Your Next Card</button>
+  </div>
+
+  <div class="pending-card hidden" id="pendingArea">
+    <div class="card-face" id="pendingFace"></div>
+    <p id="pendingHint">Tap an open square on the board to place this card.</p>
+    <div class="action-row">
+      <button class="btn-crib" id="btnDiscard">Send to Crib</button>
+    </div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <button class="btn-secondary" id="btnLeave2" style="margin-top:20px;">Leave / Start a Different Game</button>
+</div>
+
+<!-- ROUND COMPLETE -->
+<div class="screen hidden" id="roundScreen">
+  <h1 class="title">Round Complete</h1>
+  <div class="card-panel" id="roundSummary"></div>
+  <button class="btn-primary" id="btnNextRound">Deal Next Round</button>
+  <p class="hint" style="margin-top:18px;">Final board (for double-checking scores):</p>
+  <div class="board-wrap" style="margin-bottom:14px;">
+    <div class="board" id="roundBoard"></div>
+  </div>
+</div>
+
+<!-- FINISHED -->
+<div class="screen hidden" id="finishScreen">
+  <h1 class="title" id="finishTitle">Game Over</h1>
+  <div class="card-panel" id="finishSummary"></div>
+  <button class="btn-primary" id="btnNewGame">Start New Game</button>
+  <p class="hint" style="margin-top:18px;">Final board (for double-checking scores):</p>
+  <div class="board-wrap" style="margin-bottom:14px;">
+    <div class="board" id="finishBoard"></div>
+  </div>
+</div>
+
+<script>
+const API = 'api.php';
+const SUIT_SYMBOL = {H:'♥',D:'♦',C:'♣',S:'♠'};
+const SUIT_COLOR = {H:'red',D:'red',C:'black',S:'black'};
+const WIN_TARGET = 31;
+
+let room = localStorage.getItem('ccRoom') || null;
+let token = localStorage.getItem('ccToken') || null;
+let pollTimer = null;
+
+function $(id){ return document.getElementById(id); }
+function showScreen(id){
+  ['lobbyScreen','waitScreen','gameScreen','roundScreen','finishScreen'].forEach(s=>$(s).classList.toggle('hidden', s!==id));
+}
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display='none', 2400);
+}
+function cardChip(cardStr, isCut){
+  const {rank,symbol,color} = cardLabel(cardStr);
+  return `<span class="card-chip ${color}${isCut?' cut':''}">${rank}${symbol}</span>`;
+}
+
+function cardLabel(cardStr){
+  if(!cardStr) return {rank:'',suit:'',symbol:'',color:''};
+  const suit = cardStr.slice(-1), rank = cardStr.slice(0,-1);
+  return {rank, suit, symbol: SUIT_SYMBOL[suit], color: SUIT_COLOR[suit]};
+}
+
+let actionInFlight = false;
+async function api(action, body={}){
+  if(actionInFlight && action !== 'state') { return Promise.reject(new Error('busy')); }
+  if(action !== 'state') actionInFlight = true;
+  try{
+    const res = await fetch(API + '?action=' + action, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(Object.assign({room, token}, body))
+    });
+    const data = await res.json();
+    if(!res.ok){ toast(data.error || 'Something went wrong'); throw new Error(data.error); }
+    return data;
+  } finally {
+    if(action !== 'state') actionInFlight = false;
+  }
+}
+
+function leaveGame(){
+  localStorage.removeItem('ccRoom');
+  localStorage.removeItem('ccToken');
+  room = null; token = null;
+  boardBuilt = false;
+  previousGrid = null;
+  if(pollTimer) clearInterval(pollTimer);
+  $('joinCode').value = '';
+  showScreen('lobbyScreen');
+}
+$('btnLeave1').addEventListener('click', leaveGame);
+$('btnLeave2').addEventListener('click', leaveGame);
+$('btnFlipOrientation').addEventListener('click', ()=>{
+  transposed = !transposed;
+  buildBoardSkeleton();
+  if(lastGrid) renderBoard(lastGrid, lastCanPlace);
+  updateOrientationButtonLabel();
+});
+function updateOrientationButtonLabel(){
+  $('btnFlipOrientation').textContent = transposed ? 'Switch to Column View' : 'Switch to Row View';
+}
+
+// ---------- Lobby ----------
+const CREATE_HINTS = {
+  2: 'You\'ll be Diamond — the person who joins with your room code is Circle.',
+  3: 'In 3-player mode, you\'ll be the lone player (Diamond) — the two people who join after you share the Circle team.',
+  4: 'In 4-player mode, you and the 2nd person to join are on opposite teams; the 3rd and 4th complete the 2v2 (Diamond: you + player 3; Circle: players 2 + 4).',
+  6: 'In 6-player mode, seats alternate Diamond/Circle around the table (you + players 3 & 5 = Diamond; players 2, 4 & 6 = Circle). No crib — every dealt card gets placed.'
+};
+$('numPlayersSelect').addEventListener('change', ()=>{
+  $('createHint').textContent = CREATE_HINTS[$('numPlayersSelect').value] || '';
+});
+
+$('btnCreate').addEventListener('click', async ()=>{
+  const numPlayers = Number($('numPlayersSelect').value);
+  const data = await fetch(API+'?action=create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numPlayers})}).then(r=>r.json());
+  room = data.room; token = data.token;
+  localStorage.setItem('ccRoom', room); localStorage.setItem('ccToken', token);
+  $('waitRoomCode').textContent = room;
+  showScreen('waitScreen');
+  startPolling();
+});
+$('btnJoin').addEventListener('click', async ()=>{
+  const code = $('joinCode').value.trim().toUpperCase();
+  if(!code) return toast('Enter a room code');
+  try{
+    const res = await fetch(API+'?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:code})});
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error);
+    room = data.room; token = data.token;
+    localStorage.setItem('ccRoom', room); localStorage.setItem('ccToken', token);
+    showScreen('waitScreen');
+    $('waitRoomCode').textContent = room;
+    startPolling();
+  }catch(e){ toast(e.message || 'Could not join that room'); }
+});
+
+// ---------- Board rendering ----------
+let transposed = false;
+let boardBuilt = false;
+let lastGrid = null;
+let lastCanPlace = false;
+
+function renderStaticBoard(containerId, grid){
+  if(!grid) return;
+  const board = $(containerId);
+  board.innerHTML = '';
+  board.appendChild(Object.assign(document.createElement('div'),{className:'corner'}));
+  const colSuit = transposed ? '●' : '♦';
+  const rowSuit = transposed ? '♦' : '●';
+  const colClass = transposed ? 'icon-circle' : 'icon-diamond';
+  const rowClass = transposed ? 'icon-diamond' : 'icon-circle';
+  for(let c=0;c<5;c++){
+    const h=document.createElement('div'); h.className='colhead';
+    h.innerHTML = '<span class="num">'+(c+1)+'</span> <span class="'+colClass+'">'+colSuit+'</span>';
+    board.appendChild(h);
+  }
+  for(let vr=0;vr<5;vr++){
+    const rh=document.createElement('div'); rh.className='rowhead';
+    rh.innerHTML = '<span class="num">'+(vr+1)+'</span>&nbsp;<span class="'+rowClass+'">'+rowSuit+'</span>';
+    board.appendChild(rh);
+    for(let vc=0;vc<5;vc++){
+      const [ar,ac] = actualFromVisual(vr,vc);
+      const sq=document.createElement('div'); sq.className='sq empty';
+      if(ar===2&&ac===2) sq.classList.add('crib');
+      const card = grid[ar][ac];
+      if(card){
+        const {rank,symbol,color} = cardLabel(card);
+        sq.textContent = rank+symbol;
+        sq.classList.remove('empty');
+        sq.classList.add(color);
+      }
+      board.appendChild(sq);
+    }
+  }
+}
+
+function buildBoardSkeleton(){
+  const board = $('board');
+  board.innerHTML = '';
+  board.appendChild(Object.assign(document.createElement('div'),{className:'corner'}));
+  const colSuit = transposed ? '●' : '♦';
+  const rowSuit = transposed ? '♦' : '●';
+  const colClass = transposed ? 'icon-circle' : 'icon-diamond';
+  const rowClass = transposed ? 'icon-diamond' : 'icon-circle';
+  for(let c=0;c<5;c++){
+    const h=document.createElement('div'); h.className='colhead';
+    h.innerHTML = '<span class="num">'+(c+1)+'</span> <span class="'+colClass+'">'+colSuit+'</span>';
+    board.appendChild(h);
+  }
+  for(let r=0;r<5;r++){
+    const rh=document.createElement('div'); rh.className='rowhead';
+    rh.innerHTML = '<span class="num">'+(r+1)+'</span>&nbsp;<span class="'+rowClass+'">'+rowSuit+'</span>';
+    board.appendChild(rh);
+    for(let c=0;c<5;c++){
+      const sq=document.createElement('div'); sq.className='sq empty'; sq.dataset.r=r; sq.dataset.c=c;
+      if(r===2&&c===2) sq.classList.add('crib');
+      board.appendChild(sq);
+    }
+  }
+  boardBuilt = true;
+}
+
+function actualFromVisual(vr, vc){ return transposed ? [vc, vr] : [vr, vc]; }
+
+let previousGrid = null;
+
+function renderBoard(grid, canPlace){
+  for(let vr=0;vr<5;vr++) for(let vc=0;vc<5;vc++){
+    const sq = document.querySelector('.sq[data-r="'+vr+'"][data-c="'+vc+'"]');
+    sq.classList.remove('red','black','tappable');
+    const [ar,ac] = actualFromVisual(vr,vc);
+    const card = grid[ar][ac];
+    if(card){
+      const {rank,symbol,color} = cardLabel(card);
+      sq.textContent = rank+symbol;
+      sq.classList.remove('empty');
+      sq.classList.add(color);
+      const wasEmpty = previousGrid && !previousGrid[ar][ac];
+      if(wasEmpty){
+        sq.classList.remove('flash');
+        void sq.offsetWidth; // restart animation if it's mid-flash
+        sq.classList.add('flash');
+      }
+    } else {
+      sq.textContent='';
+      sq.classList.add('empty');
+      if(canPlace && !(ar===2&&ac===2)) sq.classList.add('tappable');
+    }
+  }
+  previousGrid = grid.map(row => row.slice());
+}
+document.getElementById('board').addEventListener('click', async (e)=>{
+  const sq = e.target.closest('.sq.tappable');
+  if(!sq) return;
+  const [ar,ac] = actualFromVisual(Number(sq.dataset.r), Number(sq.dataset.c));
+  try{
+    await api('place', {row:ar, col:ac});
+    refresh();
+  }catch(e){}
+});
+
+$('btnFlip').addEventListener('click', async ()=>{ try{ await api('flip'); refresh(); }catch(e){} });
+$('btnDiscard').addEventListener('click', async ()=>{ try{ await api('discard'); refresh(); }catch(e){} });
+$('btnNextRound').addEventListener('click', async ()=>{ try{ await api('next_round'); refresh(); }catch(e){} });
+$('btnNewGame').addEventListener('click', async ()=>{ try{ await api('new_game'); refresh(); }catch(e){} });
+
+// ---------- Main state refresh ----------
+async function refresh(){
+  let s;
+  try{ s = await api('state'); } catch(e){ return; }
+
+  $('scoreD').textContent = s.score1Total;
+  $('scoreC').textContent = s.score2Total;
+  $('pegD').style.width = Math.min(100,(s.score1Total/WIN_TARGET)*100)+'%';
+  $('pegC').style.width = Math.min(100,(s.score2Total/WIN_TARGET)*100)+'%';
+  $('myRolePill').innerHTML = s.myRole==='diamond'
+    ? 'You: <span class="icon-diamond icon-lg">♦</span>'
+    : 'You: <span class="icon-circle icon-lg">●</span>';
+  let dealerLabel;
+  if (s.dealer === s.me) {
+    dealerLabel = 'You';
+  } else if (s.numPlayers >= 3 && s.dealerSide === s.myRole) {
+    dealerLabel = 'Your Team';
+  } else if (s.numPlayers >= 3) {
+    dealerLabel = s.dealerSide === 'diamond' ? 'Diamond' : 'Circle Team';
+  } else {
+    dealerLabel = 'Opponent';
+  }
+  $('dealerPill').textContent = 'Dealer: ' + dealerLabel;
+
+  if(s.status === 'finished'){
+    showScreen('finishScreen');
+    const iWon = s.winner === s.me;
+    $('finishTitle').textContent = s.winner===0 ? "It's a Tie!" : (iWon ? 'You Won! 🎉' : 'Opponent Won');
+    $('finishSummary').innerHTML =
+      '<div class="summary-line"><span><span class="icon-diamond icon-lg">♦</span> Total</span><span>'+s.score1Total+'</span></div>'+
+      '<div class="summary-line"><span><span class="icon-circle icon-lg">●</span> Total</span><span>'+s.score2Total+'</span></div>';
+    if(s.lastRoundSummary && s.lastRoundSummary.grid) renderStaticBoard('finishBoard', s.lastRoundSummary.grid);
+    return;
+  }
+
+  if(s.status === 'round_complete'){
+    showScreen('roundScreen');
+    const rs = s.lastRoundSummary;
+    if(rs){
+      let html = '';
+      for(let i=0;i<5;i++) html += `<div class="summary-line"><span><span class="icon-diamond icon-lg">♦</span> Hand ${i+1}</span><span>${rs.colScores[i] ?? '–'}</span></div>`;
+      for(let i=0;i<5;i++) html += `<div class="summary-line"><span><span class="icon-circle icon-lg">●</span> Hand ${i+1}</span><span>${rs.rowScores[i] ?? '–'}</span></div>`;
+      const dealerIcon = rs.dealerSide === 'diamond' ? 'icon-diamond' : 'icon-circle';
+      const dealerSuit = rs.dealerSide === 'diamond' ? '♦' : '●';
+      if(rs.usesCrib){
+        html += `<div class="summary-line"><span>Crib (Dealer: <span class="${dealerIcon}">${dealerSuit}</span>)</span><span>${rs.cribIncomplete ? '—' : rs.cribScore}</span></div>`;
+        if(rs.cribIncomplete){
+          html += `<div class="summary-line" style="color:var(--red)"><span>⚠ Crib only had ${(rs.crib?rs.crib.length:0)} of 5 cards — scored as 0</span></div>`;
+        }
+        if(rs.crib && rs.crib.length){
+          const discards = rs.crib.slice(0, -1);
+          const cut = rs.crib[rs.crib.length - 1];
+          html += '<div class="crib-row">' + discards.map(c=>cardChip(c,false)).join('') +
+            '<span class="plus">+</span>' + cardChip(cut, true) + '</div>';
+        }
+      } else if(rs.cutCard){
+        html += `<div class="summary-line"><span>Cut Card (Dealer: <span class="${dealerIcon}">${dealerSuit}</span>)</span><span></span></div>`;
+        html += '<div class="crib-row">' + cardChip(rs.cutCard, true) + '</div>';
+      }
+      if(rs.heels) html += `<div class="summary-line"><span>His Heels</span><span>${rs.heels}</span></div>`;
+      html += `<div class="summary-line" style="font-weight:700;color:var(--gold-bright)"><span>Round Result</span><span><span class="icon-diamond">♦</span>+${rs.margin1} / <span class="icon-circle">●</span>+${rs.margin2}</span></div>`;
+      $('roundSummary').innerHTML = html;
+      if(rs.grid) renderStaticBoard('roundBoard', rs.grid);
+    }
+    return;
+  }
+
+  if(s.status === 'waiting' || !s.bothJoined){
+    showScreen('waitScreen');
+    $('waitRoomCode').textContent = s.room || room;
+    if(s.numPlayers >= 3){
+      const need = s.numPlayers - s.playersJoined;
+      $('waitMessage').textContent = need > 0
+        ? `Waiting for ${need} more player${need>1?'s':''} — ${s.numPlayers}-player mode needs everyone seated first.`
+        : 'All players in — dealing now.';
+    } else {
+      $('waitMessage').textContent = 'The game deals automatically the moment they join.';
+    }
+    return;
+  }
+
+  showScreen('gameScreen');
+  if(!boardBuilt){
+    transposed = (s.myRole === 'circle');
+    buildBoardSkeleton();
+    updateOrientationButtonLabel();
+  }
+  $('myCardsLeft').textContent = s.myCardsRemaining;
+  const bar = $('otherPlayersBar');
+  bar.innerHTML = (s.otherPlayers || []).map(p => {
+    let label;
+    if(s.numPlayers === 2){
+      label = 'Their cards';
+    } else if(s.numPlayers === 3){
+      label = p.role === 'individual' ? '♦ Diamond' : '● Teammate';
+    } else { // 4-player or 6-player — generic team labeling
+      const suit = p.side === 'diamond' ? '♦' : '●';
+      label = (p.isTeammate ? 'Partner ' : 'Opp ') + suit;
+    }
+    return `<span class="pill">${label}: ${p.cardsRemaining}</span>`;
+  }).join('');
+  $('myDiscards').textContent = s.myDiscardsUsed;
+  $('myDiscardTarget').textContent = s.myDiscardTarget;
+  $('cribCount').textContent = s.cribCount;
+  $('cribStatusBar').classList.toggle('hidden', s.myDiscardTarget === 0);
+
+  const banner = $('turnBanner');
+  if(s.isMyTurn){ banner.textContent = 'Your turn'; banner.className='turn-banner mine'; }
+  else { banner.textContent = "Waiting for other players…"; banner.className='turn-banner theirs'; }
+
+  const canPlace = s.isMyTurn && s.myPending && !s.forcedCrib;
+  lastGrid = s.grid;
+  lastCanPlace = canPlace;
+  renderBoard(s.grid, canPlace);
+
+  $('btnFlip').classList.toggle('hidden', !(s.isMyTurn && !s.myPending && s.myCardsRemaining>0));
+  const showPending = s.isMyTurn && s.myPending;
+  $('pendingArea').classList.toggle('hidden', !showPending);
+  $('btnDiscard').classList.toggle('hidden', s.myDiscardTarget === 0);
+  if(showPending){
+    const {rank,symbol,color} = cardLabel(s.myPending);
+    const face = $('pendingFace');
+    face.textContent = rank+symbol;
+    face.className = 'card-face ' + color;
+    if(s.myDiscardTarget === 0){
+      $('pendingHint').textContent = 'Tap an open square on the board to place this card.';
+    } else {
+      $('pendingHint').textContent = s.forcedCrib
+        ? `You've already placed your ${s.myDiscardTarget === 2 ? 12 : 6} board card${s.myDiscardTarget===2?'s':''} — this last one must complete your ${s.myDiscardTarget} crib discard${s.myDiscardTarget>1?'s':''}. Any square that still looks open is reserved for another player's final card.`
+        : 'Tap an open square on the board to place this card, or send it to the crib.';
+      const discardsLeft = s.myDiscardTarget - s.myDiscardsUsed;
+      $('btnDiscard').textContent = discardsLeft > 0 ? `Send to Crib (${discardsLeft} left)` : 'No discards left';
+      $('btnDiscard').disabled = discardsLeft <= 0;
+    }
+  }
+}
+
+function startPolling(){
+  refresh();
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(refresh, 2200);
+}
+
+// Resume an existing session on reload
+if(room && token){
+  showScreen('waitScreen');
+  startPolling();
+}
+</script>
+</body>
+</html>

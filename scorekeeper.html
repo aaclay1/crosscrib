@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Cross Crib Scorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt-dark:#123524;
+    --felt:#1c4d34;
+    --felt-light:#26603f;
+    --cream:#f4efdf;
+    --cream-dim:#d9d0b3;
+    --ink:#1c1a14;
+    --red:#b3453f;
+    --black-suit:#232323;
+    --gold:#c9a24b;
+    --gold-bright:#e0bd6b;
+    --line: rgba(244,239,223,0.14);
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(circle at 50% 0%, var(--felt-light), var(--felt) 55%, var(--felt-dark) 100%);
+    color: var(--cream);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding-bottom:100px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,h2,.display{font-family:'Fraunces',serif;}
+
+  header{
+    padding: 22px 16px 14px;
+    text-align:center;
+    border-bottom:1px solid var(--line);
+  }
+  header h1{
+    margin:0 0 14px;
+    font-size:1.7rem;
+    font-weight:700;
+    letter-spacing:0.02em;
+    color: var(--cream);
+  }
+  header h1 .suit{color:var(--gold-bright);}
+
+  .pegboard{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    max-width:480px;
+    margin:0 auto;
+  }
+  .peg-row{display:flex; align-items:center; gap:10px;}
+  .peg-label{
+    width:64px;
+    font-size:0.78rem;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color: var(--cream-dim);
+    display:flex; align-items:center; gap:5px; justify-content:flex-start;
+  }
+  .peg-track{
+    position:relative;
+    flex:1;
+    height:14px;
+    border-radius:8px;
+    background: rgba(0,0,0,0.35);
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .peg-fill{
+    position:absolute; left:0; top:0; bottom:0;
+    border-radius:8px;
+    transition: width 0.5s ease;
+  }
+  .peg-fill.diamond{background: linear-gradient(90deg,#7a9fae,#c7dbe3);}
+  .peg-fill.circle{background: linear-gradient(90deg,#7ea86a,#c8e0b3);}
+  .peg-ticks{position:absolute; inset:0; display:flex;}
+  .peg-ticks span{flex:1; border-right:1px solid rgba(244,239,223,0.18);}
+  .peg-ticks span:last-child{border-right:none;}
+  .peg-score{
+    width:34px; text-align:right; font-weight:700; font-family:'Fraunces',serif; font-size:1.05rem;
+  }
+
+  main{max-width:480px; margin:0 auto; padding:18px 12px 0;}
+
+  .board-wrap{
+    background: rgba(0,0,0,0.18);
+    border:1px solid var(--line);
+    border-radius: var(--radius);
+    padding:10px;
+  }
+  .board{
+    display:grid;
+    grid-template-columns: 30px repeat(5, 1fr);
+    grid-template-rows: 26px repeat(5, 1fr);
+    gap:5px;
+  }
+  .corner{}
+  .col-head, .row-head{
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.72rem; color:var(--gold-bright); font-weight:600;
+  }
+  .cell{
+    aspect-ratio: 3/4;
+    background: var(--cream);
+    color: var(--ink);
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:0.95rem;
+    border: 2px solid rgba(0,0,0,0.15);
+    position:relative;
+    cursor:pointer;
+    user-select:none;
+  }
+  .cell.empty{color: rgba(28,26,20,0.28); font-size:1.4rem; font-weight:400;}
+  .cell.red{color:var(--red);}
+  .cell.black{color:var(--black-suit);}
+  .cell.crib{
+    background: linear-gradient(160deg,#fff8e6,#f0dfa8);
+    border-color: var(--gold);
+    transform: rotate(-3deg);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+  }
+  .cell.crib::after{
+    content:'CRIB';
+    position:absolute; bottom:-9px; left:50%; transform:translateX(-50%);
+    font-family:'Inter',sans-serif;
+    font-size:0.5rem; letter-spacing:0.12em; font-weight:700;
+    color: var(--felt-dark); background:var(--gold-bright);
+    padding:1px 5px; border-radius:6px;
+  }
+
+  .scorecards{
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    margin-top:16px;
+  }
+  .scorecard{
+    background: rgba(0,0,0,0.18);
+    border:1px solid var(--line);
+    border-radius: var(--radius);
+    padding:12px;
+  }
+  .scorecard h2{
+    margin:0 0 8px; font-size:1rem; display:flex; align-items:center; gap:6px;
+  }
+  .scorecard h2 .swatch-diamond{color:#c7dbe3;}
+  .scorecard h2 .swatch-circle{color:#c8e0b3;}
+  .row-line{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:4px 0; font-size:0.85rem; border-bottom:1px dashed rgba(244,239,223,0.12);
+  }
+  .row-line:last-child{border-bottom:none;}
+  .row-line .lbl{color:var(--cream-dim);}
+  .row-line .val{font-weight:700; font-family:'Fraunces',serif;}
+  .row-line.total .val, .row-line.margin .val{color:var(--gold-bright); font-size:1.1rem;}
+  .manual-input{
+    width:52px; text-align:center; background: rgba(244,239,223,0.1);
+    border:1px solid var(--line); border-radius:6px; color:var(--cream);
+    font-family:'Fraunces',serif; font-weight:700; font-size:0.9rem;
+    padding:3px 0;
+  }
+  .manual-input:focus{outline:2px solid var(--gold-bright);}
+  .manual-input[readonly]{cursor:pointer; caret-color:transparent;}
+  .nobs-check{
+    width:22px; height:22px; margin:0 15px 0 0; cursor:pointer;
+    accent-color: var(--gold-bright);
+  }
+
+  /* Number pad sheet */
+  .pad-display{
+    text-align:center; font-family:'Fraunces',serif; font-weight:700; font-size:2.2rem;
+    background:#fff; border:1px solid rgba(0,0,0,0.15); border-radius:10px;
+    padding:8px 0; margin-bottom:12px; min-height:58px;
+  }
+  .pad-display.fresh{color:#999;}
+  .pad-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px;}
+  .pad-btn{
+    padding:14px 0; border-radius:8px; border:1px solid rgba(0,0,0,0.15);
+    background:#fff; font-family:'Fraunces',serif; font-weight:700; font-size:1.3rem;
+    cursor:pointer; user-select:none; -webkit-user-select:none;
+  }
+  .pad-btn:active{background:var(--gold-bright);}
+  .pad-btn.util{background:#e5ddc4; font-family:'Inter',sans-serif; font-size:1rem;}
+  .sheet-ok{background:var(--gold-bright); color:var(--felt-dark);}
+
+  .actions{
+    display:flex; gap:10px; margin-top:16px;
+  }
+  button.action{
+    flex:1;
+    padding:13px 10px;
+    border-radius:10px;
+    border:none;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:0.85rem;
+    letter-spacing:0.02em;
+    cursor:pointer;
+  }
+  .btn-lock{background: var(--gold-bright); color:var(--felt-dark);}
+  .btn-reset{background: transparent; color: var(--cream-dim); border:1px solid var(--line) !important;}
+  .btn-lock:active, .btn-reset:active{transform: scale(0.97);}
+
+  .hint{
+    text-align:center; color: var(--cream-dim); font-size:0.72rem; margin-top:10px; line-height:1.4;
+  }
+
+  /* Card picker sheet */
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.55);
+    display:none; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .overlay.open{display:flex;}
+  .sheet{
+    width:100%; max-width:480px;
+    background: var(--cream);
+    color: var(--ink);
+    border-radius: 18px 18px 0 0;
+    padding:16px 16px 24px;
+    animation: slideup 0.22s ease;
+  }
+  @keyframes slideup{ from{transform:translateY(100%)} to{transform:translateY(0)} }
+  .sheet h3{margin:0 0 10px; font-family:'Fraunces',serif; text-align:center; font-size:1rem;}
+  .rank-grid{
+    display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-bottom:14px;
+  }
+  .rank-btn{
+    padding:10px 0; border-radius:8px; border:1px solid rgba(0,0,0,0.15);
+    background:#fff; font-family:'Fraunces',serif; font-weight:700; font-size:0.95rem;
+    cursor:pointer;
+  }
+  .rank-btn.selected{background:var(--gold-bright); border-color:var(--gold);}
+  .suit-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px;}
+  .suit-btn{
+    padding:14px 0; border-radius:8px; border:1px solid rgba(0,0,0,0.15);
+    background:#fff; font-size:1.4rem; cursor:pointer;
+  }
+  .suit-btn.red{color:var(--red);}
+  .suit-btn.black{color:var(--black-suit);}
+  .suit-btn.selected{background:var(--gold-bright); border-color:var(--gold);}
+  .sheet-actions{display:flex; gap:8px;}
+  .sheet-actions button{
+    flex:1; padding:11px 0; border-radius:8px; border:none; font-weight:700; cursor:pointer;
+    font-family:'Inter',sans-serif;
+  }
+  .sheet-clear{background:#e5ddc4; color:var(--ink);}
+  .sheet-cancel{background:transparent; color:#666; border:1px solid rgba(0,0,0,0.15) !important;}
+
+  .toast{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    background: var(--gold-bright); color:var(--felt-dark);
+    padding:10px 18px; border-radius:10px; font-weight:700; font-size:0.85rem;
+    box-shadow:0 4px 14px rgba(0,0,0,0.3);
+    z-index:100; display:none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cross Crib <span class="suit">♦ ● </span></h1>
+  <div style="text-align:center; margin-bottom:14px;">
+    <a href="index.html" style="color:var(--gold-bright); font-size:0.8rem; text-decoration:none; border-bottom:1px dotted var(--gold-bright);">← Play Online Instead</a>
+  </div>
+  <div class="pegboard">
+    <div class="peg-row">
+      <div class="peg-label">♦ Diamond</div>
+      <div class="peg-track"><div class="peg-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="peg-fill diamond" id="pegDiamond" style="width:0%"></div></div>
+      <div class="peg-score" id="totalDiamond">0</div>
+    </div>
+    <div class="peg-row">
+      <div class="peg-label">● Circle</div>
+      <div class="peg-track"><div class="peg-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="peg-fill circle" id="pegCircle" style="width:0%"></div></div>
+      <div class="peg-score" id="totalCircle">0</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <div class="corner"></div>
+      <div class="col-head">1♦</div>
+      <div class="col-head">2♦</div>
+      <div class="col-head">3♦</div>
+      <div class="col-head">4♦</div>
+      <div class="col-head">5♦</div>
+      <!-- rows injected by JS -->
+    </div>
+  </div>
+
+  <div class="scorecards">
+    <div class="scorecard">
+      <h2><span class="swatch-diamond">♦</span> Diamond</h2>
+      <div class="row-line"><span class="lbl">Hand 1</span><span class="val" id="dHand0">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 2</span><span class="val" id="dHand1">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="dHand2">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="dHand3">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="dHand4">–</span></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="text" inputmode="none" readonly id="dCrib" value="0"></div>
+      <div class="row-line"><span class="lbl">Nobs (+2)</span><input class="nobs-check" type="checkbox" id="dNobs"></div>
+      <div class="row-line total"><span class="lbl">Total</span><span class="val" id="dTotal">0</span></div>
+      <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="dMargin">0</span></div>
+    </div>
+    <div class="scorecard">
+      <h2><span class="swatch-circle">●</span> Circle</h2>
+      <div class="row-line"><span class="lbl">Hand 1</span><span class="val" id="cHand0">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 2</span><span class="val" id="cHand1">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="cHand2">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="cHand3">–</span></div>
+      <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="cHand4">–</span></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="text" inputmode="none" readonly id="cCrib" value="0"></div>
+      <div class="row-line"><span class="lbl">Nobs (+2)</span><input class="nobs-check" type="checkbox" id="cNobs"></div>
+      <div class="row-line total"><span class="lbl">Total</span><span class="val" id="cTotal">0</span></div>
+      <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="cMargin">0</span></div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="action btn-reset" id="btnReset">Reset Game</button>
+    <button class="action btn-lock" id="btnLock">Lock Round &amp; Next</button>
+  </div>
+
+  <div class="hint">Tap a card to set its rank &amp; suit. The center card is the Crib/Starter — it also counts as part of Hand 3's column and row.</div>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h3 id="sheetTitle">Pick a card</h3>
+    <div class="rank-grid" id="rankGrid"></div>
+    <div class="suit-grid" id="suitGrid"></div>
+    <div class="sheet-actions">
+      <button class="sheet-clear" id="sheetClear">Clear cell</button>
+      <button class="sheet-cancel" id="sheetCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="padOverlay">
+  <div class="sheet">
+    <h3 id="padTitle">Crib score</h3>
+    <div class="pad-display" id="padDisplay">0</div>
+    <div class="pad-grid" id="padGrid">
+      <button class="pad-btn" data-k="1">1</button><button class="pad-btn" data-k="2">2</button><button class="pad-btn" data-k="3">3</button>
+      <button class="pad-btn" data-k="4">4</button><button class="pad-btn" data-k="5">5</button><button class="pad-btn" data-k="6">6</button>
+      <button class="pad-btn" data-k="7">7</button><button class="pad-btn" data-k="8">8</button><button class="pad-btn" data-k="9">9</button>
+      <button class="pad-btn util" data-k="C">Clear</button><button class="pad-btn" data-k="0">0</button><button class="pad-btn util" data-k="B">⌫</button>
+    </div>
+    <div class="sheet-actions">
+      <button class="sheet-cancel" id="padCancel">Cancel</button>
+      <button class="sheet-ok" id="padOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUITS = ['H','D','C','S'];
+const SUIT_SYMBOL = {H:'♥',D:'♦',C:'♣',S:'♠'};
+const SUIT_COLOR = {H:'red',D:'red',C:'black',S:'black'};
+const RANK_ORDER = {A:1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,J:11,Q:12,K:13};
+const RANK_FACE  = {A:1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,J:10,Q:10,K:10};
+const WIN_TARGET = 31;
+const STORAGE_KEY = 'crossCribState';
+
+// grid[row][col] = {rank,suit} or null.  row/col 0-4.  crib = grid[2][2]
+let state = {
+  grid: Array.from({length:5}, () => Array(5).fill(null)),
+  dCrib:0, dNobs:false, cCrib:0, cNobs:false,
+  dTotalScore:0, cTotalScore:0
+};
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      state = Object.assign(state, parsed);
+    }
+  }catch(e){ /* ignore, start fresh */ }
+}
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+// ---------- Board rendering ----------
+const boardEl = document.getElementById('board');
+
+function buildBoard(){
+  // remove any existing row cells (keep corner + col headers = first 6 children)
+  while(boardEl.children.length > 6) boardEl.removeChild(boardEl.lastChild);
+
+  for(let r=0;r<5;r++){
+    const rowHead = document.createElement('div');
+    rowHead.className='row-head';
+    rowHead.textContent = (r+1)+'●';
+    boardEl.appendChild(rowHead);
+
+    for(let c=0;c<5;c++){
+      const cell = document.createElement('div');
+      cell.className='cell empty';
+      cell.dataset.r=r; cell.dataset.c=c;
+      if(r===2 && c===2) cell.classList.add('crib');
+      cell.textContent='+';
+      cell.addEventListener('click', ()=>openPicker(r,c));
+      boardEl.appendChild(cell);
+    }
+  }
+}
+buildBoard();
+
+function renderCell(r,c){
+  const cell = boardEl.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"]');
+  const card = state.grid[r][c];
+  cell.classList.remove('empty','red','black');
+  if(!card){
+    cell.textContent='+';
+    cell.classList.add('empty');
+  } else {
+    cell.textContent = card.rank + SUIT_SYMBOL[card.suit];
+    cell.classList.add(SUIT_COLOR[card.suit]);
+  }
+}
+function renderAllCells(){
+  for(let r=0;r<5;r++) for(let c=0;c<5;c++) renderCell(r,c);
+}
+
+// ---------- Card picker sheet ----------
+const overlay = document.getElementById('overlay');
+const rankGrid = document.getElementById('rankGrid');
+const suitGrid = document.getElementById('suitGrid');
+let pickerTarget = null; // {r,c}
+let pendingRank = null;
+
+function buildPickerButtons(){
+  RANKS.forEach(rank=>{
+    const b = document.createElement('button');
+    b.className='rank-btn'; b.textContent=rank; b.dataset.rank=rank;
+    b.addEventListener('click', ()=>{
+      pendingRank = rank;
+      [...rankGrid.children].forEach(x=>x.classList.remove('selected'));
+      b.classList.add('selected');
+    });
+    rankGrid.appendChild(b);
+  });
+  SUITS.forEach(suit=>{
+    const b = document.createElement('button');
+    b.className='suit-btn '+SUIT_COLOR[suit]; b.textContent=SUIT_SYMBOL[suit]; b.dataset.suit=suit;
+    b.addEventListener('click', ()=>{
+      if(!pendingRank){ flashToast('Pick a rank first'); return; }
+      state.grid[pickerTarget.r][pickerTarget.c] = {rank:pendingRank, suit:suit};
+      closePicker();
+      renderCell(pickerTarget.r, pickerTarget.c);
+      recalcAndSave();
+    });
+    suitGrid.appendChild(b);
+  });
+}
+buildPickerButtons();
+
+function openPicker(r,c){
+  pickerTarget = {r,c};
+  pendingRank = null;
+  [...rankGrid.children].forEach(x=>x.classList.remove('selected'));
+  const existing = state.grid[r][c];
+  document.getElementById('sheetTitle').textContent =
+    (r===2 && c===2) ? 'Crib / Starter card' : ('Hand '+(c+1)+'♦ / '+(r+1)+'● card');
+  if(existing){
+    pendingRank = existing.rank;
+    [...rankGrid.children].forEach(x=>{ if(x.dataset.rank===existing.rank) x.classList.add('selected'); });
+  }
+  overlay.classList.add('open');
+}
+function closePicker(){ overlay.classList.remove('open'); }
+document.getElementById('sheetCancel').addEventListener('click', closePicker);
+document.getElementById('sheetClear').addEventListener('click', ()=>{
+  state.grid[pickerTarget.r][pickerTarget.c] = null;
+  renderCell(pickerTarget.r, pickerTarget.c);
+  closePicker();
+  recalcAndSave();
+});
+overlay.addEventListener('click', (e)=>{ if(e.target===overlay) closePicker(); });
+
+// ---------- Scoring engine ----------
+function getSubsets(arr){
+  const subsets=[]; const n=arr.length;
+  for(let mask=1; mask<(1<<n); mask++){
+    const subset=[];
+    for(let i=0;i<n;i++) if(mask & (1<<i)) subset.push(arr[i]);
+    subsets.push(subset);
+  }
+  return subsets;
+}
+function scoreFifteens(cards){
+  let pts=0;
+  getSubsets(cards).forEach(subset=>{
+    if(subset.length<2) return;
+    const sum = subset.reduce((s,c)=>s+RANK_FACE[c.rank],0);
+    if(sum===15) pts+=2;
+  });
+  return pts;
+}
+function scorePairs(cards){
+  let pts=0;
+  for(let i=0;i<cards.length;i++)
+    for(let j=i+1;j<cards.length;j++)
+      if(cards[i].rank===cards[j].rank) pts+=2;
+  return pts;
+}
+function scoreRuns(cards){
+  const counts={};
+  cards.forEach(c=>{ counts[RANK_ORDER[c.rank]] = (counts[RANK_ORDER[c.rank]]||0)+1; });
+  const uniq = Object.keys(counts).map(Number).sort((a,b)=>a-b);
+  let bestStart=-1, bestLen=0, curStart=0;
+  for(let i=0;i<uniq.length;i++){
+    if(i>0 && uniq[i]===uniq[i-1]+1){ /* extends */ } else { curStart=i; }
+    const curLen = i-curStart+1;
+    if(curLen>bestLen){ bestLen=curLen; bestStart=curStart; }
+  }
+  if(bestLen<3) return 0;
+  let mult=1;
+  for(let i=bestStart;i<bestStart+bestLen;i++) mult*=counts[uniq[i]];
+  return bestLen*mult;
+}
+function scoreFlush(cards){
+  const counts = {};
+  cards.forEach(c=>{ counts[c.suit] = (counts[c.suit]||0)+1; });
+  const maxCount = Math.max(...Object.values(counts));
+  if(maxCount===5) return 5;
+  if(maxCount===4) return 4;
+  return 0;
+}
+function scoreNobs(cards, cribCard){
+  if(!cribCard) return 0;
+  return cards.some(c=>c!==cribCard && c.rank==='J' && c.suit===cribCard.suit) ? 1 : 0;
+}
+function scoreHand(cards, cribCard, eligibleForNobs){
+  if(cards.length!==5) return null;
+  const nobs = eligibleForNobs ? scoreNobs(cards, cribCard) : 0;
+  return scoreFifteens(cards)+scorePairs(cards)+scoreRuns(cards)+scoreFlush(cards)+nobs;
+}
+
+function recalc(){
+  const cribCard = state.grid[2][2];
+
+  const colScores=[], rowScores=[];
+  for(let c=0;c<5;c++){
+    const cards=[];
+    for(let r=0;r<5;r++) if(state.grid[r][c]) cards.push(state.grid[r][c]);
+    colScores.push(scoreHand(cards, cribCard, c===2));
+  }
+  for(let r=0;r<5;r++){
+    const cards=[];
+    for(let c=0;c<5;c++) if(state.grid[r][c]) cards.push(state.grid[r][c]);
+    rowScores.push(scoreHand(cards, cribCard, r===2));
+  }
+
+  colScores.forEach((v,i)=>{ document.getElementById('dHand'+i).textContent = v===null?'–':v; });
+  rowScores.forEach((v,i)=>{ document.getElementById('cHand'+i).textContent = v===null?'–':v; });
+
+  const dCrib = Number(document.getElementById('dCrib').value)||0;
+  const dNobs = document.getElementById('dNobs').checked ? 2 : 0;
+  const cCrib = Number(document.getElementById('cCrib').value)||0;
+  const cNobs = document.getElementById('cNobs').checked ? 2 : 0;
+  state.dCrib=dCrib; state.dNobs=dNobs>0; state.cCrib=cCrib; state.cNobs=cNobs>0;
+
+  const dTotal = colScores.reduce((a,b)=>a+(b||0),0) + dCrib + dNobs;
+  const cTotal = rowScores.reduce((a,b)=>a+(b||0),0) + cCrib + cNobs;
+  document.getElementById('dTotal').textContent = dTotal;
+  document.getElementById('cTotal').textContent = cTotal;
+
+  let dMargin=0, cMargin=0;
+  if(dTotal>cTotal) dMargin = dTotal-cTotal;
+  else if(cTotal>dTotal) cMargin = cTotal-dTotal;
+  document.getElementById('dMargin').textContent = dMargin;
+  document.getElementById('cMargin').textContent = cMargin;
+
+  return {dTotal,cTotal,dMargin,cMargin};
+}
+
+function renderPegs(){
+  document.getElementById('totalDiamond').textContent = state.dTotalScore;
+  document.getElementById('totalCircle').textContent = state.cTotalScore;
+  document.getElementById('pegDiamond').style.width = Math.min(100,(state.dTotalScore/WIN_TARGET)*100)+'%';
+  document.getElementById('pegCircle').style.width = Math.min(100,(state.cTotalScore/WIN_TARGET)*100)+'%';
+}
+
+function recalcAndSave(){
+  recalc();
+  save();
+}
+
+['dNobs','cNobs'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', recalcAndSave);
+});
+
+// ---------- Number pad for Crib inputs ----------
+const padOverlay = document.getElementById('padOverlay');
+const padDisplay = document.getElementById('padDisplay');
+let padTarget = null, padValue = '0', padFresh = true;
+
+function renderPad(){
+  padDisplay.textContent = padValue;
+  padDisplay.classList.toggle('fresh', padFresh);
+}
+function openPad(input){
+  padTarget = input;
+  padValue = String(Number(input.value)||0);
+  padFresh = true; // first digit typed replaces the current value
+  document.getElementById('padTitle').textContent =
+    (input.id[0]==='d' ? '♦ Diamond' : '● Circle') + ' — Crib score';
+  renderPad();
+  padOverlay.classList.add('open');
+}
+function closePad(){ padOverlay.classList.remove('open'); padTarget = null; }
+
+document.getElementById('padGrid').addEventListener('click', (e)=>{
+  const k = e.target.closest('.pad-btn')?.dataset.k;
+  if(k===undefined) return;
+  if(k==='C'){ padValue='0'; }
+  else if(k==='B'){ padValue = padFresh ? '0' : (padValue.slice(0,-1) || '0'); }
+  else {
+    if(padFresh || padValue==='0') padValue = k;
+    else if(padValue.length < 2) padValue += k;
+  }
+  padFresh = false;
+  renderPad();
+});
+document.getElementById('padOk').addEventListener('click', ()=>{
+  if(padTarget){ padTarget.value = Number(padValue)||0; recalcAndSave(); }
+  closePad();
+});
+document.getElementById('padCancel').addEventListener('click', closePad);
+padOverlay.addEventListener('click', (e)=>{ if(e.target===padOverlay) closePad(); });
+document.addEventListener('keydown', (e)=>{
+  if(!padOverlay.classList.contains('open')) return;
+  if(/^[0-9]$/.test(e.key)) document.querySelector(`.pad-btn[data-k="${e.key}"]`).click();
+  else if(e.key==='Backspace') document.querySelector('.pad-btn[data-k="B"]').click();
+  else if(e.key==='Enter') document.getElementById('padOk').click();
+  else if(e.key==='Escape') closePad();
+  else return;
+  e.preventDefault();
+});
+['dCrib','cCrib'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', (e)=>{ e.target.blur(); openPad(e.target); });
+});
+
+function flashToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display='block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>{ t.style.display='none'; }, 2200);
+}
+
+// ---------- Round / game management ----------
+document.getElementById('btnLock').addEventListener('click', ()=>{
+  const {dMargin,cMargin} = recalc();
+  state.dTotalScore += dMargin;
+  state.cTotalScore += cMargin;
+
+  // clear the board & manual entries for next round
+  state.grid = Array.from({length:5}, () => Array(5).fill(null));
+  document.getElementById('dCrib').value=0;
+  document.getElementById('dNobs').checked=false;
+  document.getElementById('cCrib').value=0;
+  document.getElementById('cNobs').checked=false;
+  renderAllCells();
+  recalc();
+  renderPegs();
+  save();
+
+  if(state.dTotalScore>=WIN_TARGET || state.cTotalScore>=WIN_TARGET){
+    const winner = state.dTotalScore>state.cTotalScore ? 'Diamond ♦' :
+                   state.cTotalScore>state.dTotalScore ? 'Circle ●' : "It's a tie!";
+    flashToast('Game over — '+winner+' wins!');
+  } else {
+    flashToast('Round locked. Next deal!');
+  }
+});
+
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  if(!confirm('Reset the entire game? This clears the board and both Total Scores.')) return;
+  state = {
+    grid: Array.from({length:5}, () => Array(5).fill(null)),
+    dCrib:0, dNobs:false, cCrib:0, cNobs:false,
+    dTotalScore:0, cTotalScore:0
+  };
+  document.getElementById('dCrib').value=0;
+  document.getElementById('dNobs').checked=false;
+  document.getElementById('cCrib').value=0;
+  document.getElementById('cNobs').checked=false;
+  renderAllCells();
+  recalc();
+  renderPegs();
+  save();
+  flashToast('New game started.');
+});
+
+// ---------- Keep screen awake while this tab is open ----------
+let wakeLock = null;
+async function requestWakeLock(){
+  if(!('wakeLock' in navigator)) return; // not supported on this browser
+  try{
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', ()=>{ wakeLock = null; });
+  }catch(err){
+    // e.g. low battery mode or permission denied — fail silently, screen just times out normally
+  }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible') requestWakeLock();
+});
+requestWakeLock();
+
+// ---------- Init ----------
+load();
+renderAllCells();
+document.getElementById('dCrib').value = state.dCrib;
+document.getElementById('dNobs').checked = !!state.dNobs;
+document.getElementById('cCrib').value = state.cCrib;
+document.getElementById('cNobs').checked = !!state.cNobs;
+recalc();
+renderPegs();
+</script>
+
+</body>
+</html>
