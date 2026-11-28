@@ -280,8 +280,8 @@
       <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="dHand2">–</span></div>
       <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="dHand3">–</span></div>
       <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="dHand4">–</span></div>
-      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="dCrib" value="0"></div>
-      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="dNobs" value="0"></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="dCrib" value="" placeholder="0" inputmode="numeric"></div>
+      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="dNobs" value="" placeholder="0" inputmode="numeric"></div>
       <div class="row-line total"><span class="lbl">Total</span><span class="val" id="dTotal">0</span></div>
       <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="dMargin">0</span></div>
     </div>
@@ -292,8 +292,8 @@
       <div class="row-line"><span class="lbl">Hand 3</span><span class="val" id="cHand2">–</span></div>
       <div class="row-line"><span class="lbl">Hand 4</span><span class="val" id="cHand3">–</span></div>
       <div class="row-line"><span class="lbl">Hand 5</span><span class="val" id="cHand4">–</span></div>
-      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="cCrib" value="0"></div>
-      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="cNobs" value="0"></div>
+      <div class="row-line"><span class="lbl">Crib</span><input class="manual-input" type="number" min="0" id="cCrib" value="" placeholder="0" inputmode="numeric"></div>
+      <div class="row-line"><span class="lbl">Nobs</span><input class="manual-input" type="number" min="0" id="cNobs" value="" placeholder="0" inputmode="numeric"></div>
       <div class="row-line total"><span class="lbl">Total</span><span class="val" id="cTotal">0</span></div>
       <div class="row-line margin"><span class="lbl">Round Score</span><span class="val" id="cMargin">0</span></div>
     </div>
@@ -582,6 +582,7 @@ function recalcAndSave(){
 }
 
 ['dCrib','dNobs','cCrib','cNobs'].forEach(id=>{
+  document.getElementById(id).addEventListener('focus', e=>e.target.select());
   document.getElementById(id).addEventListener('input', recalcAndSave);
 });
 
@@ -601,10 +602,10 @@ document.getElementById('btnLock').addEventListener('click', ()=>{
 
   // clear the board & manual entries for next round
   state.grid = Array.from({length:5}, () => Array(5).fill(null));
-  document.getElementById('dCrib').value=0;
-  document.getElementById('dNobs').value=0;
-  document.getElementById('cCrib').value=0;
-  document.getElementById('cNobs').value=0;
+  document.getElementById('dCrib').value='';
+  document.getElementById('dNobs').value='';
+  document.getElementById('cCrib').value='';
+  document.getElementById('cNobs').value='';
   renderAllCells();
   recalc();
   renderPegs();
@@ -627,10 +628,10 @@ document.getElementById('btnReset').addEventListener('click', ()=>{
     dTotalScore:0, cTotalScore:0,
     rotation: state.rotation || 0
   };
-  document.getElementById('dCrib').value=0;
-  document.getElementById('dNobs').value=0;
-  document.getElementById('cCrib').value=0;
-  document.getElementById('cNobs').value=0;
+  document.getElementById('dCrib').value='';
+  document.getElementById('dNobs').value='';
+  document.getElementById('cCrib').value='';
+  document.getElementById('cNobs').value='';
   renderAllCells();
   recalc();
   renderPegs();
@@ -658,10 +659,10 @@ requestWakeLock();
 load();
 buildBoard();
 renderAllCells();
-document.getElementById('dCrib').value = state.dCrib;
-document.getElementById('dNobs').value = state.dNobs;
-document.getElementById('cCrib').value = state.cCrib;
-document.getElementById('cNobs').value = state.cNobs;
+document.getElementById('dCrib').value = state.dCrib ? state.dCrib : '';
+document.getElementById('dNobs').value = state.dNobs ? state.dNobs : '';
+document.getElementById('cCrib').value = state.cCrib ? state.cCrib : '';
+document.getElementById('cNobs').value = state.cNobs ? state.cNobs : '';
 recalc();
 renderPegs();
 </script>
